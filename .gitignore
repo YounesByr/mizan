@@ -1,0 +1,22 @@
+# Dependencies (composer install / npm install)
+/vendor/
+/node_modules/
+
+# Built assets (npm run build)
+/assets/dist/
+
+# Release builds
+/build/
+
+# Local dev settings
+/.dev.env
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Browser test output
+/test-results/
+/playwright-report/
