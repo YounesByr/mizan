@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<ruleset name="Mizan">
+	<description>WordPress Coding Standards for Mizan.</description>
+
+	<file>mizan.php</file>
+	<file>src</file>
+	<file>views</file>
+
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<exclude-pattern>*/assets/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+	<arg name="parallel" value="8"/>
+
+	<config name="minimum_wp_version" value="6.4"/>
+	<config name="testVersion" value="8.1-"/>
+
+	<rule ref="WordPress"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="mizan"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="mizan"/>
+				<element value="Mizan"/>
+				<element value="MIZAN"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- Classes are PSR-4 (src/Plugin.php holds Mizan\Plugin), not class-*.php. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>src/*</exclude-pattern>
+	</rule>
+</ruleset>

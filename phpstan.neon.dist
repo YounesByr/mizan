@@ -1,0 +1,8 @@
+parameters:
+	level: 6
+	phpVersion: 80100
+	paths:
+		- mizan.php
+		- src
+	bootstrapFiles:
+		- bin/phpstan-constants.php

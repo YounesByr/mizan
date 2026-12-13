@@ -1,0 +1,33 @@
+/*
+ * Mizan's additions to NovaWork's styles. Only what NovaWork has no
+ * component for; every value reuses NovaWork's tokens and scales
+ * (type 12/12.5/13/13.5/14px, radius 9/10/12px, gaps 8/10/12/14px).
+ */
+
+/* Today: "N more waiting in Next" under your three */
+.mz-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font: 500 13px/1 var(--nw-font-head); color: var(--nw-accent-ink); text-decoration: none; --nw-is: 14px; }
+.mz-more:hover { text-decoration: underline; }
+a.mz-inbox-nudge { display: block; color: inherit; text-decoration: none; }
+a.mz-inbox-nudge .nw-row { gap: 12px; padding: 12px 10px; }
+a.mz-inbox-nudge:hover { border-color: var(--nw-line-strong); }
+.mz-done-t { cursor: pointer; color: var(--nw-muted); }
+.mz-done-t:hover { color: var(--nw-fg); }
+.nw-list .nw-row > .nw-ic:first-child { color: var(--nw-faint); }
+
+/* Inbox: capture field + kind switch, then the rows */
+.mz-capture { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.mz-capture .nw-qs-field { flex: 1; height: 40px; }
+.mz-inbox .nw-row { gap: 12px; padding: 10px 8px; }
+.mz-inbox .nw-acts { flex-wrap: nowrap; gap: 6px; }
+.mz-it { cursor: pointer; overflow-wrap: anywhere; }
+.mz-it:hover { color: var(--nw-accent-ink); }
+.mz-del.nw-armed { color: var(--nw-danger); background: color-mix(in srgb, var(--nw-danger) 12%, transparent); }
+
+/* Screens of later phases */
+.mz-soon { display: grid; justify-items: center; gap: 8px; padding: 56px 20px; text-align: center; }
+.mz-soon b { font: 600 15px/1.3 var(--nw-font-head); color: var(--nw-fg); }
+.mz-soon span { max-width: 420px; }
+
+/* Accent: orange #ea580c (one of NovaWork's accent presets), with the shades
+   NovaWork's Branding::accent_css() derives for light and dark. */
+:root{--nw-accent:#ea580c;--nw-accent-fg:#ffffff;--nw-accent-ink:#c74b0a;--nw-accent-soft:#fdece3;--nw-accent-on-soft:#bb460a;--nw-accent-line:#f8c5aa;}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--nw-accent:#ea580c;--nw-accent-fg:#ffffff;--nw-accent-ink:#eb6018;--nw-accent-soft:#ea580c;--nw-accent-on-soft:#fdf2ec;--nw-accent-line:#ee793d;}}:root[data-theme="dark"]{--nw-accent:#ea580c;--nw-accent-fg:#ffffff;--nw-accent-ink:#eb6018;--nw-accent-soft:#ea580c;--nw-accent-on-soft:#fdf2ec;--nw-accent-line:#ee793d;}

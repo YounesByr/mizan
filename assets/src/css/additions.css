@@ -1,0 +1,539 @@
+/*
+ * Rules the prototype did not need, kept apart from app.css so the port of
+ * the approved stylesheet stays exact. Each one says why it exists.
+ */
+
+/* Hide the markup until Alpine has rendered it, so the first paint is whole. */
+[x-cloak] { display: none !important; }
+
+/* Gravatar (owner decision): the photo covers the initials; if the member has
+   no Gravatar the image errors and is removed, and the initials show. */
+.nw-avatar { position: relative; }
+.nw-avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+/* Signed in, but not a member: one calm card in the middle of the page. */
+.nw-gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding-block: 24px; }
+.nw-gate .nw-empty { max-width: 440px; gap: 10px; border-style: solid; background: var(--nw-surface); padding: 32px 28px; }
+.nw-gate h1 { font-size: 20px; letter-spacing: -.02em; color: var(--nw-fg); }
+.nw-gate p { margin: 0; }
+.nw-gate a.nw-btn { text-decoration: none; margin-top: 6px; }
+
+/* Owner decision: toasts can carry an action ("Deleted. Undo"). The toast is
+   inverted (fg on bg), so the button uses the toast's own colours. */
+.nw-toast-act { margin-left: 4px; padding: 4px 8px; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--nw-bg) 16%, transparent); color: var(--nw-bg); font: 600 13px/1 var(--nw-font-head); cursor: pointer; }
+.nw-toast-act:hover { background: color-mix(in srgb, var(--nw-bg) 26%, transparent); }
+.nw-toast-act:focus-visible { outline: 2px solid var(--nw-bg); outline-offset: 2px; }
+
+/* Toasts stack (owner decision): one fixed column at the prototype's toast
+   position, newest at the bottom. Each toast rises in and fades out; the
+   others glide (JS) to their new places. */
+.nw-toasts { position: fixed; z-index: 50; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
+.nw-toasts .nw-toast { position: static; transform: none; left: auto; bottom: auto; pointer-events: auto; }
+@media (max-width: 719px) { .nw-toasts { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); } }
+@media (prefers-reduced-motion: no-preference) {
+  .nw-toasts .nw-toast { animation: nw-toast-in .32s cubic-bezier(.22, .9, .24, 1) backwards; }
+  .nw-toasts .nw-toast.nw-toast-out { animation: nw-toast-out .2s ease forwards; }
+  @keyframes nw-toast-in { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+  @keyframes nw-toast-out { to { opacity: 0; } }
+}
+
+/* Header members strip (owner decision): you sit next to the chevron, up to
+   two others who are here to your left, then "+N". The markup lists you
+   first; row-reverse lays it out right to left, which also puts the left
+   avatar on top (later siblings paint above earlier ones). */
+.nw-crew .nw-avs { flex-direction: row-reverse; }
+.nw-crew .nw-avs > .nw-pres + .nw-pres { margin-left: 0; margin-right: -5px; }
+.nw-crew .nw-more .nw-avatar { font-size: 9px; letter-spacing: 0; }
+
+/* Long member lists (owner decision): about five rows show, the rest scroll,
+   so a team of twenty or more never stretches the popover or Focus. */
+/* Rows are 54px: 300px shows five whole rows and half of the sixth, which
+   tells people the list scrolls. */
+.nw-pop .nw-crew-list { max-height: 190px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.nw-list.nw-team { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/* Prototype bug: the selected option's check mark had 12px of padding inside
+   a 14px border-box, leaving a 2px sliver. Keep the spacing, show the icon. */
+.nw-sel-menu li .nw-tick { box-sizing: content-box; }
+
+/* Owner: in dark mode the "+N" circle is lighter than the page (the sunken
+   tone used in light mode is darker than the dark page). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nw-crew .nw-more .nw-avatar { background: var(--nw-line-strong); color: var(--nw-fg); }
+}
+:root[data-theme="dark"] .nw-crew .nw-more .nw-avatar { background: var(--nw-line-strong); color: var(--nw-fg); }
+
+/* Team votes on a decision (owner decision: votes advise the person who
+   decides). Rows are filled fields like the rest of the app; the share
+   shows as a soft fill; your choice reads like a checked assignee chip. */
+.nw-votes { display: grid; gap: 6px; }
+.nw-vote { position: relative; display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--nw-field); color: var(--nw-fg); font: 500 13px/1.3 var(--nw-font-head); text-align: left; overflow: hidden; cursor: pointer; }
+.nw-vote:hover { box-shadow: inset 0 0 0 1px var(--nw-field-hover); }
+.nw-vote:disabled { cursor: default; }
+.nw-vote:disabled:hover { box-shadow: none; }
+.nw-vote-fill { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--nw-accent) 12%, transparent); pointer-events: none; }
+.nw-vote > :not(.nw-vote-fill) { position: relative; }
+.nw-vote-lbl { flex: 1; min-width: 0; padding-block: 8px; overflow-wrap: anywhere; }
+.nw-vote-n { min-width: 1ch; font: 600 12px/1 var(--nw-font-head); color: var(--nw-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.nw-vote.nw-on { background: var(--nw-accent-soft); color: var(--nw-accent-on-soft); box-shadow: inset 0 0 0 1px var(--nw-accent-line); }
+.nw-vote.nw-on .nw-vote-n { color: inherit; }
+.nw-vote .nw-avs .nw-avatar { width: 20px; height: 20px; font-size: 9px; }
+.nw-votes-meta { font: 500 12px/1 var(--nw-font-head); color: var(--nw-faint); }
+.nw-waiting { font: 500 12.5px/1 var(--nw-font-head); color: var(--nw-muted); white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) { .nw-vote-fill { transition: width .3s var(--nw-ease); } }
+
+/* Chat @mentions (owner request): mentions read as accent text; a mention of
+   you gets the soft accent surface (inverted in dark mode, like every soft
+   surface). The suggestion list is the app's dropdown, opening above the
+   composer. */
+.nw-mention { color: var(--nw-accent-ink); font-weight: 600; }
+.nw-mention.nw-me { padding: 0 3px; border-radius: 4px; background: var(--nw-accent-soft); color: var(--nw-accent-on-soft); }
+.nw-composer { position: relative; }
+.nw-sel-menu.nw-mention-menu { top: auto; bottom: calc(100% - 6px); left: 12px; right: auto; min-width: 220px; }
+/* A file still uploading. */
+.nw-fchip.nw-uploading { opacity: .6; }
+
+/* Owner bug report: in dark mode soft surfaces turn solid, so a selected vote
+   row became solid blue and hid its share. A vote row is a bar chart: in dark
+   mode the selected row keeps the field background, gains the accent outline
+   and label, and its fill is stronger so the share always reads. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nw-vote.nw-on { background: var(--nw-field); color: var(--nw-accent-ink); box-shadow: inset 0 0 0 1px var(--nw-accent-line); }
+  :root:not([data-theme="light"]) .nw-vote.nw-on .nw-vote-fill { background: color-mix(in srgb, var(--nw-accent) 32%, transparent); }
+}
+:root[data-theme="dark"] .nw-vote.nw-on { background: var(--nw-field); color: var(--nw-accent-ink); box-shadow: inset 0 0 0 1px var(--nw-accent-line); }
+:root[data-theme="dark"] .nw-vote.nw-on .nw-vote-fill { background: color-mix(in srgb, var(--nw-accent) 32%, transparent); }
+
+/* /links in chat and comments (owner request): a small chip with the item's
+   icon and current title that opens it; a deleted item is struck through.
+   The suggestion list shows each item's kind on the right. */
+.nw-ref { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0 6px; border: 0; border-radius: 6px; background: var(--nw-field); color: var(--nw-fg); font: 500 12.5px/1.6 var(--nw-font-head); vertical-align: baseline; cursor: pointer; --nw-is: 13px; }
+.nw-ref .nw-ic { color: var(--nw-muted); }
+.nw-ref:hover { box-shadow: inset 0 0 0 1px var(--nw-field-hover); }
+.nw-ref.nw-gone { color: var(--nw-faint); text-decoration: line-through; cursor: default; }
+.nw-ref.nw-gone:hover { box-shadow: none; }
+.nw-sel-menu li .nw-opt-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-sel-menu li .nw-ref-kind { margin-left: auto; padding-left: 12px; font: 500 11.5px/1 var(--nw-font-head); color: var(--nw-faint); }
+.nw-mention-menu { max-width: min(380px, calc(100vw - 40px)); }
+/* Comment suggestions open above the field, inside the dialog. */
+.nw-cmt-in { position: relative; }
+.nw-cmt-in .nw-sel-menu.nw-mention-menu { left: 0; bottom: calc(100% + 4px); }
+/* In the chat window the list spans the composer (the window is narrow and
+   clips anything wider). */
+.nw-composer .nw-sel-menu.nw-mention-menu { left: 12px; right: 12px; min-width: 0; max-width: none; }
+
+/* Link chips sit in the sentence like text (owner): an inline link keeps the
+   paragraph's baseline and wraps with it; the icon is nudged onto the text. */
+.nw-ref { display: inline; padding: 1px 6px; line-height: inherit; text-decoration: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.nw-ref .nw-ic { vertical-align: -2px; margin-right: 4px; }
+
+/* Compact header (owner): when the header is too narrow for the search field
+   beside its controls (tablets, small laptops, a docked chat), the search is a
+   bare icon that opens the full-screen search, as on phones; the field and
+   results stay a readable width on large screens. */
+.nw-hdr.nw-compact .nw-qs { display: none; }
+.nw-hdr.nw-compact #nw-qs-btn { display: inline-grid; background: transparent; box-shadow: none; color: var(--nw-fg); }
+.nw-hdr.nw-compact .nw-qs-row { display: flex; align-items: center; gap: 8px; }
+.nw-hdr.nw-compact .nw-qs.nw-open { display: flex; flex-direction: column; gap: 10px; position: fixed; z-index: 55; inset: 0; width: auto; justify-self: stretch; align-self: stretch; padding: calc(14px + env(safe-area-inset-top, 0px)) 24px 16px; background: var(--nw-bg); }
+.nw-hdr.nw-compact .nw-qs.nw-open > *, .nw-hdr.nw-compact .nw-qs.nw-closing > * { width: 100%; max-width: 680px; margin-inline: auto; }
+.nw-hdr.nw-compact .nw-qs.nw-open #nw-qs-cancel { display: inline-flex; flex: none; }
+.nw-hdr.nw-compact .nw-qs.nw-open .nw-qs-field { flex: 1; min-width: 0; }
+.nw-hdr.nw-compact .nw-qs.nw-open .nw-qs-res { position: static; flex: 1; min-height: 0; overflow: auto; border: 0; box-shadow: none; background: transparent; padding: 0; }
+.nw-hdr.nw-compact .nw-qs kbd { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .nw-hdr.nw-compact .nw-qs.nw-open { transition: none; animation: nw-qs-fade-in .22s ease backwards; }
+  .nw-hdr.nw-compact .nw-qs.nw-open .nw-qs-row { animation: nw-qs-row-down .3s cubic-bezier(.2, .9, .25, 1) .03s backwards; }
+  .nw-hdr.nw-compact .nw-qs.nw-open .nw-qs-res { animation: nw-qs-fade-in .2s ease .14s backwards; }
+  /* Closing: laid out like the open search while it fades, and never in the way of a click. */
+  .nw-hdr.nw-compact .nw-qs.nw-closing { transition: none; display: flex !important; flex-direction: column; gap: 10px; position: fixed; inset: 0; width: auto; justify-self: stretch; align-self: stretch; padding: calc(14px + env(safe-area-inset-top, 0px)) 24px 16px; z-index: 55; background: var(--nw-bg); pointer-events: none; animation: nw-qs-fade-in .18s ease reverse forwards; }
+}
+
+/* A docked chat pushes the page over only when the page keeps at least 720px
+   beside it (owner report: at 768px the header overlapped itself). On a
+   narrower screen, a tablet in portrait, the docked chat sits over the page
+   instead and the page keeps its full width. */
+@media (min-width: 720px) and (max-width: 1095px) {
+  body.nw-docked-right, body.nw-docked-left { padding-left: 0; padding-right: 0; }
+}
+
+/* Page layouts follow the page's own width, not the window's (owner report):
+   a docked chat takes 376px of the window, so the prototype's viewport
+   breakpoints picked layouts too wide for the space left (four squeezed board
+   columns at 1096px). Each breakpoint below is the prototype's, minus the
+   page's 40px side padding, so with no chat docked nothing changes. Phone-only
+   rules (max-width: 719px) stay on the viewport: they are about the device. */
+#nw-main { container: nw-page / inline-size; }
+/* Two board columns from tablet width up (not on phones, whose board swipes). */
+@media (min-width: 720px) { @container nw-page (max-width: 1019.98px) { .nw-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } } }
+@container nw-page (min-width: 1020px) { .nw-board { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container nw-page (max-width: 919.98px) { .nw-focus { grid-template-columns: minmax(0, 1fr); } }
+@container nw-page (min-width: 920px) { .nw-focus { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } }
+@container nw-page (max-width: 739.98px) { .nw-projects { grid-template-columns: minmax(0, 1fr); } }
+@container nw-page (min-width: 740px) { .nw-projects { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container nw-page (max-width: 719.98px) { .nw-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container nw-page (min-width: 720px) { .nw-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container nw-page (max-width: 819.98px) { .nw-two-col { grid-template-columns: minmax(0, 1fr); } }
+@container nw-page (min-width: 820px) { .nw-two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@container nw-page (max-width: 859.98px) { .nw-dec-cols { grid-template-columns: minmax(0, 1fr); } .nw-dec-cols .nw-sec { margin-top: 30px; } }
+@container nw-page (min-width: 860px) { .nw-dec-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nw-dec-cols .nw-sec { margin-top: 0; } }
+
+/* Reply / Edit / Delete on chat messages and comments (owner request). */
+.nw-msg { position: relative; border-radius: 10px; }
+.nw-msg > .nw-quote, .nw-msg > .nw-edit { grid-column: 2; }
+.nw-msg-acts { position: absolute; top: -4px; right: 0; display: none; gap: 2px; padding: 2px; background: var(--nw-raised); border: 1px solid var(--nw-line); border-radius: 9px; box-shadow: var(--nw-shadow); }
+.nw-msg-acts .nw-iconbtn { width: 28px; height: 28px; border-radius: 7px; color: var(--nw-muted); }
+.nw-msg-acts .nw-iconbtn:hover { color: var(--nw-fg); }
+.nw-msg-acts [data-tact="delete"]:hover { color: var(--nw-danger, #d23); }
+@media (hover: hover) { .nw-msg:hover > .nw-msg-acts { display: flex; } }
+.nw-msg:focus-within > .nw-msg-acts, .nw-msg.nw-acts-on > .nw-msg-acts { display: flex; }
+.nw-msg.nw-editing > .nw-msg-acts { display: none; }
+.nw-edited { font: 500 11px/1 var(--nw-font-body); color: var(--nw-faint); }
+.nw-quote { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin: 1px 0 2px; padding: 3px 8px 3px 7px; border: 0; border-left: 2px solid var(--nw-line-strong); border-radius: 0 7px 7px 0; background: var(--nw-field); color: var(--nw-muted); font: 500 12px/1.35 var(--nw-font-body); text-align: left; --nw-is: 13px; }
+button.nw-quote { cursor: pointer; }
+button.nw-quote:hover { color: var(--nw-fg); border-left-color: var(--nw-accent); }
+.nw-quote b { flex: none; font-weight: 600; color: var(--nw-fg); }
+.nw-quote span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-quote .nw-ic { flex: none; }
+.nw-quote.nw-gone { font-style: italic; }
+.nw-edit { position: relative; display: grid; gap: 6px; }
+.nw-edit-foot { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--nw-faint); }
+.nw-edit-foot span { flex: 1; min-width: 0; }
+.nw-edit .nw-sel-menu.nw-mention-menu { left: 0; right: 0; top: auto; bottom: calc(100% + 4px); min-width: 0; max-width: none; }
+.nw-replying { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-left: 3px solid var(--nw-accent); border-radius: 0 9px 9px 0; background: var(--nw-field); color: var(--nw-muted); font-size: 12.5px; --nw-is: 14px; }
+.nw-replying[hidden] { display: none; }
+.nw-replying .nw-rp-txt { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: hidden; white-space: nowrap; }
+.nw-replying .nw-rp-txt b { color: var(--nw-fg); font-weight: 600; }
+.nw-replying .nw-rp-txt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nw-replying .nw-iconbtn { width: 26px; height: 26px; flex: none; }
+#nw-cmt-reply { margin-bottom: 8px; }
+@keyframes nw-flash { from { background: var(--nw-accent-soft); box-shadow: 0 0 0 6px var(--nw-accent-soft); } }
+.nw-msg.nw-flash { animation: nw-flash 1.6s ease-out; }
+
+/* Reply / Edit / Delete on chat messages and comments (owner request). */
+.nw-msg { position: relative; border-radius: 10px; }
+.nw-msg > .nw-quote, .nw-msg > .nw-edit { grid-column: 2; }
+.nw-msg-acts { position: absolute; top: -4px; right: 0; display: none; gap: 2px; padding: 2px; background: var(--nw-raised); border: 1px solid var(--nw-line); border-radius: 9px; box-shadow: var(--nw-shadow); }
+.nw-msg-acts .nw-iconbtn { width: 28px; height: 28px; border-radius: 7px; color: var(--nw-muted); }
+.nw-msg-acts .nw-iconbtn:hover { color: var(--nw-fg); }
+.nw-msg-acts [data-tact="delete"]:hover { color: var(--nw-danger); }
+@media (hover: hover) { .nw-msg:hover > .nw-msg-acts { display: flex; } }
+.nw-msg:focus-within > .nw-msg-acts, .nw-msg.nw-acts-on > .nw-msg-acts { display: flex; }
+.nw-msg.nw-editing > .nw-msg-acts { display: none; }
+.nw-edited { font: 500 11px/1 var(--nw-font-body); color: var(--nw-faint); }
+.nw-quote { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin: 1px 0 2px; padding: 3px 8px 3px 7px; border: 0; border-left: 2px solid var(--nw-line-strong); border-radius: 0 7px 7px 0; background: var(--nw-field); color: var(--nw-muted); font: 500 12px/1.35 var(--nw-font-body); text-align: left; --nw-is: 13px; }
+button.nw-quote { cursor: pointer; }
+button.nw-quote:hover { color: var(--nw-fg); border-left-color: var(--nw-accent); }
+.nw-quote b { flex: none; font-weight: 600; color: var(--nw-fg); }
+.nw-quote span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-quote .nw-ic { flex: none; }
+.nw-quote.nw-gone { font-style: italic; }
+.nw-edit { position: relative; display: grid; gap: 6px; }
+.nw-edit-foot { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--nw-faint); }
+.nw-edit-foot span { flex: 1; min-width: 0; }
+.nw-edit .nw-sel-menu.nw-mention-menu { left: 0; right: 0; top: auto; bottom: calc(100% + 4px); min-width: 0; max-width: none; }
+.nw-replying { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-left: 3px solid var(--nw-accent); border-radius: 0 9px 9px 0; background: var(--nw-field); color: var(--nw-muted); font-size: 12.5px; --nw-is: 14px; }
+.nw-replying[hidden] { display: none; }
+.nw-replying .nw-rp-txt { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: hidden; white-space: nowrap; }
+.nw-replying .nw-rp-txt b { color: var(--nw-fg); font-weight: 600; }
+.nw-replying .nw-rp-txt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nw-replying .nw-iconbtn { width: 26px; height: 26px; flex: none; }
+#nw-cmt-reply { margin-bottom: 8px; }
+@keyframes nw-flash { from { background: var(--nw-accent-soft); box-shadow: 0 0 0 6px var(--nw-accent-soft); } }
+.nw-msg.nw-flash { animation: nw-flash 1.6s ease-out; }
+.nw-msg-acts .nw-iconbtn { border: 0; box-shadow: none; background: transparent; }
+.nw-msg-acts .nw-iconbtn:hover, .nw-msg-acts .nw-iconbtn:focus-visible { background: var(--nw-field); }
+/* The message toolbar sits in the gap above a message and over its name line,
+   never over the words below (owner, 2026-11-25: it covered the end of a /task
+   link on the first line). 26px buttons make it 32px tall: from 14px above the
+   message to 18px into it, where the text starts at 19px. Messages are 16px
+   apart, comments 14px; the comment list gets the same room above its first
+   comment so that toolbar isn't cut off. */
+.nw-msg-acts { top: -14px; }
+.nw-msg-acts .nw-iconbtn { width: 26px; height: 26px; }
+.nw-comments { padding-top: 14px; }
+@media (hover: none) { .nw-edit-foot span { visibility: hidden; } }
+
+/* Notifications: the owner's Mine | Workspace filter under the panel title. */
+.nw-ntabs { padding: 0 10px 8px; }
+.nw-ntabs .nw-tabs.nw-seg { display: flex; }
+.nw-ntabs .nw-tabs.nw-seg .nw-tab { flex: 1; justify-content: center; }
+#nw-notes-body { display: contents; }
+
+/* Focus on a tablet (owner): below the two-column layout, "Team today" and
+   "Due in the next 3 weeks" sit side by side; "Waiting on a decision" keeps
+   the full width. Phones keep one column. */
+@container nw-page (min-width: 680px) and (max-width: 919.98px) {
+  .nw-focus .nw-side { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .nw-focus .nw-side > .nw-sec-wait { grid-column: 1 / -1; }
+}
+
+/* Going to an item from a notification or chat: its card flashes once. */
+@keyframes nw-flash-ring { 0%, 45% { box-shadow: 0 0 0 3px var(--nw-accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
+.nw-card.nw-flash, .nw-dec.nw-flash, .nw-proj.nw-flash { animation: nw-flash-ring 1.8s ease-out; outline: none; }
+.nw-dec:focus, .nw-proj:focus { outline: none; }
+/* Unread count on the Mine / Workspace tabs (owner). */
+.nw-tcount { display: inline-block; margin-left: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--nw-danger); color: #fff; font: 700 10px/16px var(--nw-font-head); text-align: center; }
+/* The panel title row keeps its height with or without "Mark all as read" (owner). */
+.nw-nhead { min-height: 42px; }
+
+/* Dialogs on short screens (owner report, tablet): never taller than the
+   window; the content scrolls inside instead of spilling out. Phones keep
+   their bottom sheet. */
+@media (min-width: 720px) {
+  dialog { max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; }
+}
+
+/* The full-screen search (phones, and the compact header) fills the screen
+   with results: the dropdown's 70vh cap left an empty band under the list
+   (carried over from the prototype). */
+.nw-hdr.nw-compact .nw-qs.nw-open .nw-qs-res { max-height: none; }
+@media (max-width: 719px) { .nw-qs.nw-open .nw-qs-res { max-height: none; } }
+
+/* Members' sign-in page (owner mark): the workspace's name, NovaWork's look. */
+.nw-login .nw-login-card { width: min(400px, 100%); display: grid; gap: 14px; padding: 30px 28px 26px; }
+.nw-login-head { display: grid; justify-items: center; gap: 12px; text-align: center; margin-bottom: 6px; }
+.nw-login-mark { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--nw-accent-soft); color: var(--nw-accent-on-soft); margin-bottom: 4px; }
+.nw-login-head h1 { font: 700 21px/1.2 var(--nw-font-head); letter-spacing: -.02em; color: var(--nw-fg); overflow-wrap: anywhere; }
+.nw-login-head p { margin: 0; color: var(--nw-muted); font-size: 13.5px; }
+.nw-login .nw-field { display: grid; gap: 6px; }
+.nw-login .nw-field label { font: 600 12.5px/1 var(--nw-font-head); color: var(--nw-muted); }
+.nw-login .nw-input { height: 40px; font-size: 14px; }
+.nw-login .nw-input:focus { box-shadow: inset 0 0 0 1px var(--nw-accent), 0 0 0 3px var(--nw-accent-soft); }
+.nw-login-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.nw-login-row a, .nw-login-eye { font: 500 12.5px/1 var(--nw-font-head); color: var(--nw-accent-ink); text-decoration: none; }
+.nw-login-eye { color: var(--nw-muted); }
+.nw-login-eye:hover { color: var(--nw-fg); }
+.nw-login-row a:hover { text-decoration: underline; }
+.nw-login-pass { position: relative; }
+.nw-login-pass .nw-input { padding-right: 58px; }
+.nw-login-eye { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; }
+.nw-login-eye:hover { background: var(--nw-surface); }
+.nw-login-keep { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nw-muted); cursor: pointer; }
+.nw-login-keep input { width: 16px; height: 16px; margin: 0; accent-color: var(--nw-accent); }
+.nw-login-go { height: 40px; font-size: 14px; border-radius: 10px; margin-top: 12px; }
+.nw-login-msg { margin: 0 0 12px !important; padding: 9px 12px; border-radius: 10px; background: var(--nw-field); color: var(--nw-fg); font-size: 13px; }
+.nw-login-msg.nw-bad { background: var(--nw-danger-soft); color: var(--nw-danger-on-soft); }
+.nw-login-msg.nw-good { background: var(--nw-done-soft); color: var(--nw-done-on-soft); }
+.nw-login-back { justify-self: center; font: 500 13px/1 var(--nw-font-head); color: var(--nw-muted); text-decoration: none; padding: 4px; }
+.nw-login-back:hover { color: var(--nw-fg); }
+a.nw-login-go { text-decoration: none; }
+
+/* Branding (owner, 2026-11-22): the workspace's icon or full logo. */
+.nw-mark.nw-mark-img { background: none; padding: 0; }
+.nw-mark.nw-mark-img img { display: block; width: 24px; height: 24px; border-radius: 6px; object-fit: cover; }
+.nw-brand-logo { display: block; height: 30px; width: auto; max-width: 220px; object-fit: contain; }
+.nw-login-logo { display: flex; justify-content: center; }
+.nw-login-logo .nw-brand-logo { height: 38px; max-width: 168px; }
+.nw-login-mark img { display: block; width: 48px; height: 48px; border-radius: 14px; object-fit: cover; }
+.nw-login-mark:has(img) { background: none; }
+.nw-only-dark { display: none; }
+:root[data-theme="dark"] .nw-only-dark { display: block; }
+:root[data-theme="dark"] .nw-only-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nw-only-dark { display: block; }
+  :root:not([data-theme="light"]) .nw-only-light { display: none; }
+}
+@media (max-width: 719px) { .nw-brand-logo { height: 26px; max-width: 160px; } }
+
+/* Sign out (owner): a danger-coloured link at the right of your row. */
+.nw-me-row .nw-signout { margin-left: auto; align-self: center; padding: 4px 2px; font: 500 13px/1 var(--nw-font-head); color: var(--nw-danger-on-soft); text-decoration: none; }
+.nw-me-row .nw-signout:hover, .nw-me-row .nw-signout:focus-visible { text-decoration: underline; }
+
+/* First-run note (owner decision 2026-11-22): admins only, until the
+   sample items are gone. */
+.nw-samples-wrap { margin-top: 18px; }
+.nw-samples { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--nw-accent-soft); color: var(--nw-accent-on-soft); font-size: 13.5px; }
+.nw-samples p { margin: 0; flex: 1; min-width: 0; }
+.nw-samples-ic { display: grid; place-items: center; flex: none; }
+.nw-samples .nw-btn { flex: none; }
+
+/* "Invite your team" while the administrator is alone (owner 2026-11-22). */
+.nw-list.nw-team a.nw-invite { color: inherit; text-decoration: none; border-radius: 10px; }
+.nw-list.nw-team a.nw-invite:hover b { color: var(--nw-accent-ink); }
+.nw-invite-ic { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 1px dashed var(--nw-line-strong); color: var(--nw-muted); }
+
+/* Message fields grow with their text (owner request, 2026-11-22): chat,
+   comments and editing in place are one-line textareas (Shift+Enter adds a
+   line) that grow to about seven lines, then scroll. 6 + 20 + 6 = the 32px
+   of a one-line .nw-input. The buttons beside them stay on the last line. */
+textarea.nw-input.nw-grow { display: block; height: 32px; min-height: 32px; max-height: 152px; padding: 6px 10px; line-height: 20px; resize: none; overflow-y: auto; }
+.nw-composer .nw-line, .nw-cmt-in { align-items: flex-end; }
+
+/* Board card without a project (owner request, 2026-11-22): the title sits
+   in the top row beside the timer button instead of under an empty row. */
+.nw-ctop.nw-ctop-t { align-items: flex-start; }
+.nw-ctop.nw-ctop-t .nw-t { flex: 1; min-width: 0; padding-top: 2px; }
+.nw-ctop.nw-ctop-t .nw-tbtn { flex: none; }
+
+/* Desktop alerts (owner request, 2026-11-22): the bell's last row turns them
+   on or off for this device. */
+.nw-nalerts { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 10px 6px 6px 10px; border-top: 1px solid var(--nw-line); color: var(--nw-muted); font-size: 12.5px; line-height: 1.4; }
+.nw-nalerts > .nw-ic { flex: none; }
+.nw-nalerts > span { flex: 1; min-width: 0; }
+.nw-nalerts > .nw-btn { flex: none; }
+.nw-nalerts.nw-alerts-on > .nw-ic { color: var(--nw-accent); }
+
+/* Subtasks (owner request, 2026-11-22): a checklist in the task dialog and
+   "2/5" on cards. The tick is Focus's square check; done turns it green
+   (--nw-done) and strikes the title through, as on Done cards. */
+.nw-subtasks-count { color: var(--nw-faint); font-variant-numeric: tabular-nums; }
+.nw-subtasks-bar { --nw-c: var(--nw-done); height: 4px; }
+.nw-subtasks-bar[hidden] { display: none; }
+.nw-subtasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.nw-subtasks:empty { display: none; }
+.nw-subtask { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 10px; min-height: 36px; padding: 3px 4px 3px 6px; border-radius: 9px; cursor: grab; }
+.nw-subtask:hover, .nw-subtask:focus-within { background: var(--nw-field); }
+.nw-subtask-check { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--nw-line-strong); background: var(--nw-surface); display: grid; place-items: center; padding: 0; color: var(--nw-done); cursor: pointer; --nw-is: 12px; }
+.nw-subtask-check .nw-ic { opacity: 0; }
+.nw-subtask-check:hover { border-color: var(--nw-done); }
+.nw-subtask-check:hover .nw-ic { opacity: .6; }
+.nw-subtask.nw-done .nw-subtask-check { background: var(--nw-done); border-color: var(--nw-done); color: var(--nw-surface); }
+.nw-subtask.nw-done .nw-subtask-check .nw-ic { opacity: 1; }
+.nw-subtask-t { min-width: 0; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; cursor: text; border-radius: 5px; }
+.nw-subtask-t:focus-visible { outline: 2px solid var(--nw-accent); outline-offset: 2px; }
+.nw-subtask.nw-done .nw-subtask-t { color: var(--nw-faint); text-decoration: line-through; text-decoration-color: var(--nw-line-strong); }
+.nw-subtask .nw-subtask-edit { height: 28px; }
+/* The assignee is an avatar-only dropdown: shown when someone is set, on
+   hover otherwise (the "Unassigned" mark would be noise on every row). */
+.nw-subtask .nw-sel { width: auto; }
+.nw-subtask .nw-sel-btn { width: auto; height: 28px; padding: 0 3px; gap: 0; background: transparent; }
+.nw-subtask .nw-sel-btn .nw-lbl, .nw-subtask .nw-sel-btn .nw-caret, .nw-subtask .nw-sel-btn .nw-you { display: none; }
+@media (hover: hover) { .nw-subtask:not(.nw-has-who):not(:hover):not(:focus-within) .nw-sel:not(.nw-open) { visibility: hidden; } }
+.nw-subtask-x { opacity: 0; color: var(--nw-faint); }
+.nw-subtask:hover .nw-subtask-x, .nw-subtask:focus-within .nw-subtask-x { opacity: 1; }
+@media (hover: none) { .nw-subtask-x, .nw-subtask .nw-sel { opacity: 1; visibility: visible; } .nw-subtask { cursor: default; } }
+.nw-subtask-add { display: flex; align-items: center; gap: 10px; padding-left: 7px; color: var(--nw-faint); }
+.nw-subtask-add[hidden] { display: none; }
+.nw-subtask-add .nw-input { background: transparent; padding-left: 2px; }
+.nw-subtask-add .nw-input:hover, .nw-subtask-add .nw-input:focus { background: var(--nw-field); padding-left: 10px; }
+.nw-subtask-n { display: inline-flex; align-items: center; gap: 4px; font: 500 12px/1 var(--nw-font-head); color: var(--nw-faint); font-variant-numeric: tabular-nums; --nw-is: 14px; }
+.nw-subtask-n.nw-all { color: var(--nw-done); }
+
+/* "Still working?" on phones (owner, 2026-11-23): every dialog is a
+   full-width bottom sheet there, but app.css gives this one a fixed width
+   by id, which beat the phone rule. */
+@media (max-width: 719px) {
+  #nw-idle-dlg { width: 100vw; max-width: 100vw; }
+}
+
+/* A long checklist scrolls inside the task dialog (owner, 2026-11-23):
+   seven and a half rows, so a cut-off row says "there is more", as the
+   dropdowns do. */
+.nw-subtasks { max-height: 278px; overflow-y: auto; overscroll-behavior: contain; }
+
+/* The running timer's flowing gradient (owner, 2026-11-23): besides the
+   Focus card, the tracked task's Board card and the phone's floating
+   tracker carry the same ring, and their pause buttons the same moving
+   colours. Same colours, speed and reduced-motion rule as app.css. The ring
+   sits outside each box (masked to the border area), so nothing moves. */
+.nw-card.nw-run { border-color: transparent; }
+.nw-card.nw-run::before, .nw-ftimer.nw-run::before {
+  content: ""; position: absolute; pointer-events: none;
+  background: conic-gradient(from var(--nw-spin), var(--nw-flow), #dc598e, var(--nw-flow), #dc598e, #5b63d6);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.nw-card.nw-run::before { inset: -2.5px; padding: 2.5px; border-radius: 12.5px; }
+.nw-ftimer.nw-run { position: relative; border-color: transparent; }
+.nw-ftimer.nw-run::before { inset: -2.5px; padding: 2.5px; border-radius: 999px; }
+.nw-card .nw-tbtn.nw-run, .nw-ftimer.nw-run .nw-tplay {
+  color: #fff; background: #342f55; box-shadow: 0 6px 18px -8px rgb(155 95 239 / .6);
+  position: relative; overflow: hidden; isolation: isolate;
+}
+.nw-card .nw-tbtn.nw-run .nw-ic, .nw-ftimer.nw-run .nw-tplay .nw-ic { position: relative; z-index: 1; }
+.nw-card .nw-tbtn.nw-run::before, .nw-ftimer.nw-run .nw-tplay::before {
+  content: ""; position: absolute; inset: -45%;
+  background:
+    radial-gradient(circle at 28% 30%, #5b63d6 0%, transparent 58%),
+    radial-gradient(circle at 75% 22%, #9b5fef 0%, transparent 55%),
+    radial-gradient(circle at 78% 78%, #dc598e 0%, transparent 55%),
+    radial-gradient(circle at 24% 76%, #e88537 0%, transparent 55%),
+    radial-gradient(circle at 50% 50%, #eda23d 0%, transparent 60%);
+  filter: blur(5px) saturate(1.25);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nw-card.nw-run::before, .nw-ftimer.nw-run::before { animation: nw-spin 7s linear infinite; }
+  .nw-card .nw-tbtn.nw-run::before, .nw-ftimer.nw-run .nw-tplay::before { animation: nw-mesh 11s ease-in-out infinite; }
+}
+
+/* The team menu's last rows (owner, 2026-11-23): "Take the tour" for
+   everyone, "Workspace settings" for administrators. */
+.nw-pmenu { display: grid; gap: 2px; margin: 0 -6px; }
+.nw-pmenu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 8px; border: 0; border-radius: 9px; background: transparent; color: var(--nw-fg); font: 500 13.5px/1.2 var(--nw-font-head); text-align: left; text-decoration: none; cursor: pointer; }
+.nw-pmenu-item > span:first-child { display: grid; place-items: center; color: var(--nw-muted); }
+.nw-pmenu-item:hover, .nw-pmenu-item:focus-visible { background: var(--nw-field); outline: none; }
+.nw-pmenu-item:hover > span:first-child { color: var(--nw-fg); }
+
+/* The welcome tour (owner, 2026-11-23): a spotlight that glides from one
+   part of the workspace to the next, the page dimmed around it, and a card
+   that follows. On phones the card sits at the top or the bottom, away from
+   the spotlight. */
+.nw-tour { position: fixed; inset: 0; z-index: 70; }
+.nw-tour-spot { position: fixed; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 2px var(--nw-accent-line), 0 0 0 200vmax color-mix(in srgb, #14110f 56%, transparent); }
+.nw-tour-spot.nw-tour-none { box-shadow: 0 0 0 200vmax color-mix(in srgb, #14110f 56%, transparent); }
+.nw-tour-card { position: fixed; display: grid; justify-items: start; gap: 8px; width: min(370px, calc(100vw - 24px)); padding: 18px 18px 14px; background: var(--nw-raised); border: 1px solid var(--nw-line); border-radius: 16px; box-shadow: var(--nw-shadow-pop); color: var(--nw-fg); }
+.nw-tour-card h3 { font: 700 16.5px/1.3 var(--nw-font-head); letter-spacing: -.015em; }
+.nw-tour-card p { margin: 0; color: var(--nw-muted); font-size: 13.5px; line-height: 1.55; }
+.nw-tour-ic { --nw-c: var(--nw-accent); width: 44px; height: 44px; border-radius: 14px; margin-bottom: 4px; }
+.nw-tour-step { font: 600 11px/1 var(--nw-font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--nw-accent-ink); }
+.nw-tour-acts { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; }
+.nw-tour-acts .nw-sp { flex: 1; }
+.nw-tour-dots { display: flex; gap: 4px; }
+.nw-tour-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--nw-line-strong); }
+.nw-tour-dots i.nw-on { width: 16px; background: var(--nw-accent); }
+@media (max-width: 719px) { .nw-tour-dots { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .nw-tour { animation: nw-tour-in .25s ease both; }
+  .nw-tour.nw-tour-out { animation: nw-tour-out .2s ease both; }
+  .nw-tour-spot { transition: top .42s cubic-bezier(.2, .9, .25, 1), left .42s cubic-bezier(.2, .9, .25, 1), width .42s cubic-bezier(.2, .9, .25, 1), height .42s cubic-bezier(.2, .9, .25, 1); }
+  .nw-tour-card { transition: top .42s cubic-bezier(.2, .9, .25, 1), left .42s cubic-bezier(.2, .9, .25, 1), opacity .2s ease, transform .2s ease; }
+  .nw-tour-card.nw-tour-swap { opacity: 0; transform: translateY(6px); }
+  .nw-tour-dots i { transition: width .25s ease, background-color .25s ease; }
+  @keyframes nw-tour-in { from { opacity: 0; } }
+  @keyframes nw-tour-out { to { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .nw-tour-card.nw-tour-swap { opacity: 0; } }
+
+/* Tooltips (owner, 1.1.0): one bubble for every title, data-tip and
+   icon-only button (lib/tooltip.js), in the top layer so it shows over
+   dialogs too. Dark on light, light on dark, a small arrow toward the
+   element, and a quick rise-and-fade. */
+.nw-tip { position: fixed; inset: auto; margin: 0; z-index: 90; display: none; max-width: min(280px, calc(100vw - 16px)); padding: 6px 9px; border: 0; border-radius: 8px; background: var(--nw-fg); color: var(--nw-bg); font: 500 12px/1.35 var(--nw-font-head); letter-spacing: .005em; white-space: pre-line; overflow: visible; pointer-events: none; box-shadow: 0 6px 20px -6px rgb(0 0 0 / .35); opacity: 0; }
+.nw-tip::after { content: ""; position: absolute; left: var(--nw-tip-x, 50%); bottom: -4px; width: 8px; height: 8px; margin-left: -4px; background: inherit; border-radius: 1.5px; transform: rotate(45deg); }
+.nw-tip.nw-tip-below::after { bottom: auto; top: -4px; }
+.nw-tip kbd { margin-left: 7px; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--nw-bg) 18%, transparent); color: inherit; font: 600 10.5px/1.4 var(--nw-font-head); box-shadow: none; }
+.nw-tip kbd[hidden] { display: none; }
+.nw-tip.nw-tip-on { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .nw-tip { transform: translateY(3px) scale(.97); transform-origin: var(--nw-tip-x, 50%) 100%; transition: opacity .14s ease, transform .18s cubic-bezier(.2, .9, .25, 1); }
+  .nw-tip.nw-tip-below { transform: translateY(-3px) scale(.97); transform-origin: var(--nw-tip-x, 50%) 0; }
+  .nw-tip.nw-tip-on { transform: none; }
+}
+
+/* Edit rights (owner, 1.2.0): someone else's task, project or decision opens
+   read only. Locked fields keep their normal look, without the editing cues. */
+.nw-ro .nw-input:disabled, .nw-ro .nw-sel-btn:disabled { opacity: 1; cursor: default; color: var(--nw-fg); -webkit-text-fill-color: var(--nw-fg); }
+.nw-ro .nw-sel-btn:disabled .nw-caret { display: none; }
+.nw-ro .nw-tabs .nw-tab, .nw-ro .nw-assign label, .nw-ro .nw-checkline { cursor: default; }
+.nw-ro .nw-assign label:has(input:not(:checked)) { opacity: .5; }
+.nw-ro-note { color: var(--nw-muted); font-size: 12.5px; line-height: 1.35; max-width: 380px; }
+.nw-subtask-ro { cursor: default; }
+.nw-subtask-ro .nw-subtask-check:disabled { cursor: default; opacity: .55; }
+.nw-subtask-by { display: inline-flex; margin-left: auto; }
+
+/* Time: administrators fix sessions by hand (owner, 1.2.0). */
+.nw-three { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 500px) { .nw-three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .nw-three > :first-child { grid-column: 1 / -1; } }
+.nw-sess-who { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.nw-sess-note { margin: -4px 0 0; color: var(--nw-muted); font-size: 12.5px; line-height: 1.4; }
+.nw-panel h3 .nw-btn.nw-sm { margin: -6px 0 -6px auto; font: 600 12.5px/1 var(--nw-font-head); }
+.nw-log .nw-row .nw-sess-edit { flex: none; margin: -4px -4px -4px 0; color: var(--nw-muted); }
+.nw-log .nw-row .nw-sess-edit:hover { color: var(--nw-fg); }
+.nw-sess-more { margin-top: 10px; }
+
+/* "Were you working?" after an automatic stop (owner, 1.2.0). */
+.nw-recover-lead { margin: 0 0 4px; font-size: 14.5px; line-height: 1.5; color: var(--nw-fg); }
+
+/* A notification's text: three lines at most, with an ellipsis; the full
+   text stays in chat or on the item (the time under it always shows). */
+.nw-ntext .nw-nbody { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }

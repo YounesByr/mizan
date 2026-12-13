@@ -1,19 +1,50 @@
 # Mizan
 
-A personal life organizer: today's three tasks, an inbox, a board, goals across
-seven life areas, health (workouts, body, meals), money, decisions and a weekly
-review written from the logged data.
+A personal life organizer inside WordPress: three things a day, an inbox, a
+board, and (in later phases) goals across seven life areas, health, money,
+decisions and a weekly review written from what you log.
 
-## Plan
+Built on [NovaWork](https://github.com/unistudioco/novawork) by UniStudio
+(GPL-2.0-or-later), with permission: its design system, icons, REST and data
+layer, dialog, dropdowns and view loop are reused here.
 
-- **v1:** a WordPress plugin with a clean REST API. Built on the patterns of
-  [NovaWork](https://github.com/unistudioco/novawork) (GPLv2): PHP 8.1,
-  Alpine.js, Vite, WPCS and PHPStan.
-- **v2:** a headless Next.js front end on the same REST API.
+## Status
 
-Personal data lives in the WordPress database, never in this repository.
+| Phase | What | State |
+|---|---|---|
+| 1 | Today (your three), Inbox, Board | ✅ v0.1.0 |
+| 2 | Health: workout sessions and program, body (weight, photos) | next |
+| 3 | Health: meals library, week plan, macros | |
+| 4 | Money: income, spending, debts, wishlist | |
+| 5 | Goals, Decisions | |
+| 6 | Weekly review with Claude, reminders | |
+
+## Install (local, e.g. Local by Flywheel)
+
+```sh
+cd "~/Local Sites/<site>/app/public/wp-content/plugins"
+git clone https://github.com/YounesByr/mizan.git
+```
+
+Activate **Mizan** in Plugins, then open **Mizan** in the admin menu (or go to
+`/mizan`). Only administrators of the site can open it.
+
+Update: `git pull` inside the plugin folder. `assets/dist` is committed, so no
+build step is needed to run it.
+
+## Develop
+
+```sh
+npm install
+npm run build      # assets/src → assets/dist
+npm run dev        # Vite dev server on :5176; add define( 'MIZAN_DEV_SERVER', 'http://localhost:5176' ); to wp-config.php
+composer install   # dev tools only
+composer test      # phpcs (WPCS) + phpstan level 6
+```
+
+Data lives in the WordPress database (`{prefix}mizan_tasks`), never in this
+repository. REST API: `/wp-json/mizan/v1/` (`sync`, `tasks`).
 
 ## License
 
-GPLv2 or later. See [LICENSE](LICENSE). Parts of the code are adapted from
-NovaWork by unistudio, with permission.
+GPLv2 or later. See [LICENSE](LICENSE).

@@ -3,7 +3,7 @@
 /node_modules/
 
 # Built assets (npm run build)
-/assets/dist/
+# assets/dist is committed: the plugin runs from a plain git pull.
 
 # Release builds
 /build/

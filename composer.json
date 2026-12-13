@@ -1,0 +1,51 @@
+{
+	"name": "younesbyr/mizan",
+	"description": "A personal life organizer inside WordPress. Built on NovaWork.",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"homepage": "https://github.com/YounesByr/mizan",
+	"require": {
+		"php": ">=8.1"
+	},
+	"require-dev": {
+		"wp-coding-standards/wpcs": "^3.3",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"phpstan/phpstan": "^2.1",
+		"szepeviktor/phpstan-wordpress": "^2.0",
+		"phpstan/extension-installer": "^1.4"
+	},
+	"autoload": {
+		"psr-4": {
+			"Mizan\\": "src/"
+		}
+	},
+	"config": {
+		"platform": {
+			"php": "8.1.0"
+		},
+		"optimize-autoloader": true,
+		"sort-packages": true,
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true,
+			"phpstan/extension-installer": true
+		}
+	},
+	"scripts": {
+		"lint": "phpcs",
+		"lint:fix": "phpcbf",
+		"analyse": "phpstan analyse --memory-limit=1G",
+		"test": [
+			"@lint",
+			"@analyse"
+		]
+	},
+	"scripts-descriptions": {
+		"lint": "PHPCS with WordPress Coding Standards and PHP 8.1 compatibility.",
+		"lint:fix": "Fix what PHPCBF can fix automatically.",
+		"analyse": "PHPStan level 6 with WordPress stubs.",
+		"plugin-check": "Run the official Plugin Check against the dev site (see bin/plugin-check.sh).",
+		"test": "Both static gates.",
+		"test:api": "API integration tests on the dev site (rolled back).",
+		"make-pot": "Regenerate languages/novawork.pot from the PHP and JS source (needs WP-CLI)."
+	}
+}

@@ -1,0 +1,56 @@
+<?php
+/**
+ * The Mizan app document.
+ *
+ * Adapted from NovaWork's views/app.php (same header, tabs, bottom bar and
+ * dialog markup, with the nw- styles). Alpine renders the dynamic parts and
+ * sets text with x-text.
+ *
+ * @package Mizan
+ */
+
+use Mizan\App\Assets;
+
+defined( 'ABSPATH' ) || exit;
+?><!doctype html>
+<html <?php language_attributes(); ?> class="nw-doc">
+<head>
+<meta charset="<?php bloginfo( 'charset' ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title><?php esc_html_e( 'Mizan', 'mizan' ); ?></title>
+<?php Assets::head(); ?>
+</head>
+<body class="nw-body" x-data="mzApp" x-cloak>
+
+<header class="nw-hdr" id="nw-hdr" :class="{ 'nw-stuck': stuck }">
+	<div class="nw-hdr-in">
+		<div class="nw-row1">
+			<a class="nw-logo" href="#today" aria-label="<?php esc_attr_e( 'Mizan, Today', 'mizan' ); ?>"><span class="nw-mark" x-html="icf('scales', 20)"></span><?php esc_html_e( 'Mizan', 'mizan' ); ?></a>
+			<div class="nw-right" id="nw-right">
+				<a class="nw-btn nw-ghost nw-sm" href="<?php echo esc_url( admin_url() ); ?>"><?php esc_html_e( 'WordPress', 'mizan' ); ?></a>
+				<button class="nw-iconbtn nw-box" type="button" :aria-label="isDark() ? '<?php echo esc_js( __( 'Switch to light', 'mizan' ) ); ?>' : '<?php echo esc_js( __( 'Switch to dark', 'mizan' ) ); ?>'" x-html="isDark() ? ic('sun') : ic('moon')" @click="toggleTheme()"></button>
+			</div>
+		</div>
+		<nav class="nw-tabs" id="nw-tabs" x-ref="tabs" aria-label="<?php esc_attr_e( 'Views', 'mizan' ); ?>">
+			<span class="nw-ind" aria-hidden="true"></span>
+			<template x-for="v in views" :key="v.key">
+				<a class="nw-tab" :href="'#' + v.key" :data-view="v.key" :class="{ 'nw-on': $store.mz.view === v.key }" :aria-current="$store.mz.view === v.key ? 'page' : null"><span class="nw-swap" x-html="swapInner(v.icon)"></span><span x-text="v.label"></span><template x-if="v.key === 'inbox'"><span class="nw-count" x-show="inboxCount() > 0" x-text="inboxCount()"></span></template></a>
+			</template>
+		</nav>
+	</div>
+</header>
+
+<main class="nw-wrap" id="nw-main"></main>
+
+<nav class="nw-tabs nw-bn" id="nw-bn" x-ref="bn" aria-label="<?php esc_attr_e( 'Views', 'mizan' ); ?>">
+	<template x-for="v in views.slice(0, 5)" :key="v.key">
+		<a class="nw-tab" :href="'#' + v.key" :data-view="v.key" :class="{ 'nw-on': $store.mz.view === v.key }" :aria-current="$store.mz.view === v.key ? 'page' : null"><span class="nw-swap" x-html="swapInner(v.icon)"></span><span x-text="v.label"></span></a>
+	</template>
+</nav>
+
+<dialog id="nw-dlg" aria-labelledby="nw-dlg-title"><form class="nw-dlg" id="nw-dlg-form" method="dialog"></form></dialog>
+
+<?php wp_print_scripts( array( Assets::SCRIPT ) ); ?>
+</body>
+</html>
