@@ -26,6 +26,7 @@ final class Db {
 	 */
 	public const TABLES = array(
 		'tasks',
+		'items',
 	);
 
 	/**

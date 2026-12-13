@@ -28,6 +28,7 @@ defined( 'ABSPATH' ) || exit;
 		<div class="nw-row1">
 			<a class="nw-logo" href="#today" aria-label="<?php esc_attr_e( 'Mizan, Today', 'mizan' ); ?>"><span class="nw-mark" x-html="icf('scales', 20)"></span><?php esc_html_e( 'Mizan', 'mizan' ); ?></a>
 			<div class="nw-right" id="nw-right">
+				<button class="nw-btn nw-ghost nw-sm" type="button" @click="window.dispatchEvent( new CustomEvent( 'mz:import' ) )"><?php esc_html_e( 'Import', 'mizan' ); ?></button>
 				<a class="nw-btn nw-ghost nw-sm" href="<?php echo esc_url( admin_url() ); ?>"><?php esc_html_e( 'WordPress', 'mizan' ); ?></a>
 				<button class="nw-iconbtn nw-box" type="button" :aria-label="isDark() ? '<?php echo esc_js( __( 'Switch to light', 'mizan' ) ); ?>' : '<?php echo esc_js( __( 'Switch to dark', 'mizan' ) ); ?>'" x-html="isDark() ? ic('sun') : ic('moon')" @click="toggleTheme()"></button>
 			</div>

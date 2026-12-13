@@ -13,6 +13,8 @@ declare( strict_types = 1 );
 namespace Mizan\Rest;
 
 use Mizan\Data\Db;
+use Mizan\Data\ItemRepository;
+use Mizan\Settings;
 use Mizan\Data\TaskRepository;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -32,15 +34,18 @@ final class SyncController extends Controller {
 	}
 
 	/**
-	 * Every task, plus the limits the app enforces.
+	 * Every task and item, the settings, and the limits the app enforces.
 	 */
 	public function sync(): WP_REST_Response {
-		$repo = new TaskRepository();
+		$repo  = new TaskRepository();
+		$items = new ItemRepository();
 		return self::respond(
 			array(
 				'now'      => Db::now_ms(),
 				'nowLimit' => TaskRepository::NOW_LIMIT,
 				'tasks'    => $repo->present_many( $repo->all() ),
+				'items'    => $items->present_many( $items->all() ),
+				'settings' => Settings::all(),
 			)
 		);
 	}

@@ -9,6 +9,8 @@ export function createStore( boot ) {
 		locale: boot.locale || undefined,
 		nowLimit: 3,
 		tasks: {},
+		items: {},
+		settings: {},
 		view: 'today',
 
 		/** Replace everything with a /sync payload. */
@@ -21,6 +23,14 @@ export function createStore( boot ) {
 				next[ row.id ] = row;
 			} );
 			this.tasks = next;
+			const items = {};
+			( payload.items || [] ).forEach( ( row ) => {
+				items[ row.id ] = row;
+			} );
+			this.items = items;
+			if ( payload.settings ) {
+				this.settings = payload.settings;
+			}
 			if ( payload.nowLimit ) {
 				this.nowLimit = payload.nowLimit;
 			}

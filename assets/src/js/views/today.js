@@ -7,7 +7,9 @@
 import { ic } from '../lib/icons.js';
 import { __, _n, sprintf } from '../lib/i18n.js';
 import { esc, dayStart } from '../lib/format.js';
-import { inStatus, nowLimit, tasks, areaChip, dueHTML, prio, checkBtn, AREAS, col } from './model.js';
+import { inStatus, nowLimit, tasks, items, areaChip, dueHTML, prio, checkBtn, AREAS, col, cpair } from './model.js';
+import { weekStats } from './review.js';
+import { wishes, WISH_CATS } from './money.js';
 
 export function viewToday() {
 	const limit = nowLimit();
@@ -47,12 +49,31 @@ export function viewToday() {
 		} )
 		.join( '' );
 
+	const w = weekStats( 0 );
+	const bar = ( name, v, max, c ) => `<div class="nw-hbar" style="--nw-c:${ col( c ) }"><div class="nw-nm"><span class="nw-dot"></span><span>${ esc( name ) }</span></div><span class="nw-v nw-tnum">${ v } / ${ max }</span><div class="nw-track"><i style="width:${ Math.min( 100, Math.round( ( 100 * v ) / max ) ) }%"></i></div></div>`;
+	const thisWeek = `<section><div class="nw-label">${ esc( __( 'This week', 'mizan' ) ) }<span class="nw-n nw-tnum">${ esc( w.key ) }</span></div><div class="nw-panel">${ bar( sprintf( __( 'Gym · minimum %d', 'mizan' ), w.gymMin ), w.gym, w.gymMin, 'emerald' ) }${ bar( __( 'Weigh-ins', 'mizan' ), w.weighIns, 7, 'blue' ) }${ bar( __( 'Money logged', 'mizan' ), w.moneyDays, 7, 'amber' ) }${ bar( __( 'Meals planned', 'mizan' ), w.mealDays, 7, 'rose' ) }</div></section>`;
+	const review = items( 'review' ).slice().sort( ( a, b ) => ( a.week < b.week ? 1 : -1 ) )[ 0 ];
+	const coach = review && review.summary ? `<section><div class="nw-label">${ esc( __( 'From your coach', 'mizan' ) ) }</div><div class="mz-coach">${ ic( 'sparkle' ) }<p>${ esc( review.summary ) }</p></div></section>` : '';
+	const top = wishes().filter( ( x ) => ! x.boughtOn ).slice( 0, 3 );
+	const catOf = ( k ) => WISH_CATS().find( ( c ) => c[ 0 ] === k ) || WISH_CATS()[ 9 ];
+	const wishTop = top.length
+		? `<section><div class="nw-label">${ esc( __( 'From my wishlist', 'mizan' ) ) }<span class="nw-n">${ esc( __( 'Top 3', 'mizan' ) ) }</span></div><div class="nw-list mz-wtop">${ top
+			.map( ( x ) => {
+				const c = catOf( x.cat );
+				return `<a class="nw-row" href="#money"><span class="mz-wthumb">${ x.imgUrl ? `<img src="${ esc( x.imgUrl ) }" alt="">` : ic( 'image' ) }</span><span class="nw-grow"><b>${ esc( x.name ) }</b></span><span class="mz-cicon" style="${ cpair( c[ 3 ] ) }" title="${ esc( c[ 1 ] ) }">${ ic( c[ 2 ], 18 ) }</span><span class="nw-badge${ x.when === 'soon' ? ' nw-active' : ' nw-paused' }">${ esc( x.when === 'soon' ? __( 'Soon', 'mizan' ) : __( 'Later', 'mizan' ) ) }</span><span class="mz-amt">${ x.price ? esc( x.price + ( /[a-z]/i.test( x.price ) ? '' : ' MAD' ) ) : `<span class="mz-noprice">${ esc( __( 'No price yet', 'mizan' ) ) }</span>` }</span></a>`;
+			} )
+			.join( '' ) }</div><a class="mz-more" href="#money">${ esc( __( 'See the whole wishlist', 'mizan' ) ) }${ ic( 'arrow-right', 14 ) }</a></section>`
+		: '';
+
 	const left =
 		`<section><div class="nw-label">${ esc( __( 'Your three', 'mizan' ) ) }<span class="nw-n nw-tnum">${ esc( sprintf( /* translators: 1: tasks in Now, 2: the limit (3). */ __( '%1$d of %2$d', 'mizan' ), mine.length, limit ) ) }</span></div>` +
 		`<ol class="nw-slots" data-zone="now">${ mine.map( slot ).join( '' ) }${ Array.from( { length: Math.max( 0, limit - mine.length ) }, () => slot( null ) ).join( '' ) }</ol>${ nextLine }</section>` +
-		inboxCard;
+		inboxCard +
+		wishTop;
 
 	const right =
+		thisWeek +
+		coach +
 		`<section><div class="nw-label">${ esc( __( 'Done today', 'mizan' ) ) }<span class="nw-n nw-tnum">${ doneToday.length }</span></div>` +
 		( doneToday.length
 			? `<div class="nw-list">${ doneToday.map( ( t ) => `<div class="nw-row">${ ic( 'check-circle' ) }<span class="nw-grow mz-done-t" data-act="edit-task" data-id="${ t.id }">${ esc( t.title ) }</span>${ areaChip( t.area ) }</div>` ).join( '' ) }</div>`

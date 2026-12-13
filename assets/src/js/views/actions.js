@@ -4,7 +4,7 @@
  * Adapted from NovaWork's views/actions.js (write, keepTask).
  */
 import { __ } from '../lib/i18n.js';
-import { get, post, patch } from '../lib/api.js';
+import { get, post, patch, del } from '../lib/api.js';
 import { toast } from '../lib/ui.js';
 import { store, task, inStatus, nowLimit } from './model.js';
 
@@ -64,4 +64,42 @@ export function setStatus( id, status, ok ) {
 /** Capture a line into the inbox. */
 export function capture( title, kind ) {
 	return write( () => post( 'tasks', { title, kind: kind || 'task', status: 'inbox' } ) ).then( keepTask );
+}
+
+/* ---------- items (everything that is not a task) ---------- */
+
+/** Create (id null) or update an item; the answer goes into the store. */
+export async function saveItem( type, id, data, ok ) {
+	const saved = await write( () => ( id ? patch( 'items/' + id, data ) : post( 'items', Object.assign( { type }, data ) ) ), ok );
+	if ( saved && saved.id ) {
+		store().upsert( 'items', saved );
+	}
+	return saved;
+}
+
+/** Delete an item at once (the store first, so the screen answers now). */
+export async function deleteItem( id, ok ) {
+	store().remove( 'items', id );
+	return write( () => del( 'items/' + id ), ok );
+}
+
+/** Reorder an item within its type. */
+export function moveItem( id, beforeId ) {
+	return write( () => post( 'items/' + id + '/move', { beforeId: beforeId || null } ) ).then( ( r ) => r && r.id && store().upsert( 'items', r ) );
+}
+
+/** Save the personal settings. */
+export async function saveSettings( data ) {
+	const saved = await write( () => patch( 'settings', data ), __( 'Saved.', 'mizan' ) );
+	if ( saved ) {
+		store().settings = saved;
+	}
+	return saved;
+}
+
+/** Upload a photo; answers { id, url } or false. */
+export function upload( file ) {
+	const form = new FormData();
+	form.append( 'file', file );
+	return write( () => post( 'media', form ) );
 }

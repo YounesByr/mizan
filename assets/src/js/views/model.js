@@ -47,6 +47,9 @@ export const tasks = () => Object.values( S.tasks );
 export const task = ( id ) => S.tasks[ id ] || null;
 export const inStatus = ( status ) => tasks().filter( ( t ) => t.status === status ).sort( byOrder );
 export const nowLimit = () => Number( S.nowLimit ) || 3;
+export const items = ( type ) => Object.values( S.items ).filter( ( r ) => r.type === type ).sort( byOrder );
+export const item = ( id ) => S.items[ id ] || null;
+export const setting = ( key ) => Number( ( S.settings || {} )[ key ] ) || 0;
 
 /* ---------- dates (calendar days in the viewer's time zone) ---------- */
 export const iso = ( d ) => d.getFullYear() + '-' + String( d.getMonth() + 1 ).padStart( 2, '0' ) + '-' + String( d.getDate() ).padStart( 2, '0' );

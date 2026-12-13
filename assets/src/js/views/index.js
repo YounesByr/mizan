@@ -12,15 +12,24 @@ import { placeInd } from '../lib/ui.js';
 import { enhance, openSelectBox } from './select.js';
 import { mountDialog } from './dialog.js';
 import { bind, store, task } from './model.js';
-import { markDone, setStatus, capture, write, keepTask } from './actions.js';
+import { markDone, setStatus, capture, write, keepTask, resync } from './actions.js';
+import { openDialog } from './dialog.js';
+import { post } from '../lib/api.js';
+import { ic } from '../lib/icons.js';
+import { esc } from '../lib/format.js';
+import { toast } from '../lib/ui.js';
 import { patch, del } from '../lib/api.js';
 import { openTask } from './editor.js';
 import { viewToday } from './today.js';
 import { viewInbox, setCaptureKind, captureKind } from './inbox.js';
 import { viewBoard, place, setBoardArea, toggleAllDone } from './board.js';
-import { viewSoon, isPlanned } from './soon.js';
+import { clock } from '../lib/format.js';
+import * as H from './health.js';
+import * as M from './money.js';
+import * as G from './goals.js';
+import * as R from './review.js';
 
-const VIEWS = { today: viewToday, inbox: viewInbox, board: viewBoard };
+const VIEWS = { today: viewToday, inbox: viewInbox, board: viewBoard, health: H.viewHealth, money: M.viewMoney, goals: G.viewGoals, decisions: G.viewDecisions, review: R.viewReview };
 
 let main = null;
 let pending = null;
@@ -32,7 +41,8 @@ export const rerender = () => {
 
 function busy() {
 	const box = openSelectBox();
-	return !! drag || !! ( box && main.contains( box ) );
+	const typing = document.activeElement && main.contains( document.activeElement ) && document.activeElement.matches( '[data-set]' );
+	return !! drag || typing || !! ( box && main.contains( box ) );
 }
 
 function paint( html ) {
@@ -45,6 +55,8 @@ function paint( html ) {
 	enhance( main );
 	main.querySelectorAll( '.nw-tabs' ).forEach( ( n ) => placeInd( n, true ) );
 	wireDrag( main );
+	M.wireWishDrag( main );
+	H.drawWeight();
 	const area = main.querySelector( '#mz-f-area' );
 	if ( area ) {
 		area.addEventListener( 'change', ( e ) => {
@@ -130,6 +142,10 @@ function onClick( e ) {
 	}
 	const id = Number( el.dataset.id );
 	const act = el.dataset.act;
+	const v = el.dataset.v;
+	if ( onMore( act, el, id, v ) ) {
+		return;
+	}
 	if ( act === 'edit-task' ) {
 		openTask( id );
 	} else if ( act === 'new-task' ) {
@@ -162,6 +178,112 @@ function onClick( e ) {
 	}
 }
 
+/** Clicks of Health, Money, Goals, Decisions and Review. Answers true when handled. */
+function onMore( act, el, id, v ) {
+	const re = ( fn ) => {
+		fn();
+		rerender();
+		return true;
+	};
+	const map = {
+		// Health
+		'h-tab': () => re( () => ( H.ui.tab = v ) ),
+		'wk-view': () => re( () => ( H.ui.wk = v ) ),
+		'm-view': () => re( () => ( H.ui.meal = v ) ),
+		'wk-setup': () => H.setupSplit(),
+		'wk-start': () => H.startSession( Number( main.querySelector( '#mz-start-day' ).value ) ),
+		'wk-ex': () => re( () => {
+			H.ui.exIdx = Number( v );
+			H.ui.rirFor = null;
+		} ),
+		'wk-set': () => H.toggleSet( Number( v ) ),
+		'wk-rir': () => re( () => ( H.ui.rirFor = H.ui.rirFor === Number( v ) ? null : Number( v ) ) ),
+		'wk-rirv': () => {
+			const i = H.ui.rirFor;
+			H.ui.rirFor = null;
+			H.setRir( i, Number( v ) );
+		},
+		'wk-add-set': () => H.addSet(),
+		'wk-add-ex': () => H.addExerciseToSession(),
+		'wk-swap': () => H.swapExercise(),
+		'wk-info': () => H.editExercise( id ),
+		'wk-history': () => H.exerciseHistory( id ),
+		'wk-finish': () => H.finishSession(),
+		'wk-pday': () => {
+			H.ui.progDay = Number( v );
+			const nav = el.parentElement;
+			nav.querySelectorAll( '.nw-tab' ).forEach( ( t ) => {
+				t.classList.toggle( 'nw-on', t === el );
+				t.setAttribute( 'aria-selected', t === el );
+			} );
+			placeInd( nav );
+			main.querySelector( '#mz-pbody' ).innerHTML = H.programBody();
+		},
+		'wk-plan-add': () => H.editPlanRow( H.ui.progDay, null ),
+		'wk-plan-edit': () => H.editPlanRow( H.ui.progDay, Number( v ) ),
+		'wk-day-edit': () => H.editDay( H.ui.progDay ),
+		'wk-exercises': () => H.pickExercise( __( 'Your exercises', 'mizan' ), ( exId ) => H.editExercise( exId ) ),
+		'b-range': () => re( () => ( H.ui.range = Number( v ) ) ),
+		'b-log': () => H.logWeight( null ),
+		'b-edit': () => H.logWeight( id ),
+		'b-photo': () => H.editPhoto( v ),
+		'b-goal': () => H.editGoalWeight(),
+		'm-pick': () => H.pickMeal( el.dataset.date, el.dataset.slot ),
+		'm-new': () => H.editMeal( null, v ),
+		'm-edit': () => H.editMeal( id ),
+		'm-cat': () => re( () => H.setMealCat( v ) ),
+		'm-copy': () => H.copyWeek(),
+		'm-clear': () => H.clearWeek(),
+		'm-targets': () => H.editTargets(),
+		// Money
+		'tx-new': () => M.editTx( null, v ),
+		'tx-edit': () => M.editTx( id ),
+		'debt-new': () => M.editDebt( null ),
+		'debt-edit': () => M.editDebt( id ),
+		'debt-pay': () => M.payDebt( id ),
+		'w-tab': () => re( () => {
+			M.setWish( 'wishTab', v );
+			M.setWish( 'wishCat', 'all' );
+		} ),
+		'w-view': () => re( () => M.setWish( 'wishView', v ) ),
+		'w-cat': () => re( () => M.setWish( 'wishCat', v ) ),
+		'w-new': () => M.editWish( null ),
+		'w-edit': () => M.editWish( id ),
+		// Goals and decisions
+		'g-new': () => G.editGoal( null, v ),
+		'g-edit': () => G.editGoal( id ),
+		'd-new': () => G.editDecision( null ),
+		'd-edit': () => G.editDecision( id ),
+		'd-decide': () => G.editDecision( id, true ),
+		// Review
+		'r-prev': () => re( () => R.ui.back++ ),
+		'r-next': () => re( () => ( R.ui.back = Math.max( 0, R.ui.back - 1 ) ) ),
+		'r-copy': () => R.copyForClaude(),
+		'r-write': () => R.writeReview( id || null ),
+		'r-pick': () => R.pickSuggestion( id, Number( el.dataset.i ), v ),
+	};
+	if ( ! map[ act ] ) {
+		return false;
+	}
+	map[ act ]();
+	return true;
+}
+
+/** Workout inputs (kg, reps) save as you type. */
+function onInput( e ) {
+	const el = e.target.closest( '[data-set][data-f]' );
+	if ( el ) {
+		H.updateSet( Number( el.dataset.set ), { [ el.dataset.f ]: Number( el.value ) || 0 } );
+	}
+}
+
+/** Live clocks: the session time and the rest timer. */
+function tick() {
+	document.querySelectorAll( '[data-since]' ).forEach( ( el ) => {
+		el.textContent = clock( Date.now() - Number( el.dataset.since ) );
+	} );
+}
+
 function onSubmit( e ) {
 	const form = e.target.closest( '[data-capture]' );
 	if ( ! form ) {
@@ -182,12 +304,53 @@ function onSubmit( e ) {
 	} );
 }
 
+/** Import a content file (content.json, or a .zip with its photos). */
+function openImport() {
+	openDialog(
+		__( 'Import', 'mizan' ),
+		`<p class="mz-hint">${ esc( __( 'Choose a content.json file, or a .zip holding content.json and its photos. Everything in it is added to Mizan.', 'mizan' ) ) }</p><div class="nw-field"><input class="nw-input" type="file" name="file" accept=".zip,.json,application/zip,application/json" required></div><label class="mz-checkrow"><input type="checkbox" name="again"> ${ esc( __( 'Import again even if this file was imported before', 'mizan' ) ) }</label>` +
+			`<div class="nw-dlg-actions"><span class="nw-sp"></span><button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Cancel', 'mizan' ) ) }</button><button class="nw-btn nw-primary" type="submit" value="save">${ ic( 'arrow-up-right', 15 ) }${ esc( __( 'Import', 'mizan' ) ) }</button></div>`,
+		async ( data ) => {
+			const file = data.get( 'file' );
+			if ( ! file || ! file.size ) {
+				return false;
+			}
+			const form = new FormData();
+			form.append( 'file', file );
+			if ( data.get( 'again' ) ) {
+				form.append( 'again', '1' );
+			}
+			const btn = document.querySelector( '#nw-dlg-form button[value=save]' );
+			btn.disabled = true;
+			btn.lastChild.textContent = __( 'Importing…', 'mizan' );
+			const res = await write( () => post( 'import', form ) );
+			btn.disabled = false;
+			if ( ! res ) {
+				btn.lastChild.textContent = __( 'Import', 'mizan' );
+				return false;
+			}
+			await resync();
+			toast( `${ __( 'Imported', 'mizan' ) }: ${ res.tasks } ${ __( 'tasks', 'mizan' ) }, ${ res.items } ${ __( 'items', 'mizan' ) }, ${ res.photos } ${ __( 'photos', 'mizan' ) }.` );
+			return true;
+		}
+	);
+}
+
 export function mountViews() {
+	window.addEventListener( 'mz:import', openImport );
 	main = document.getElementById( 'nw-main' );
 	bind( Alpine.store( 'mz' ) );
 	mountDialog();
 	main.addEventListener( 'click', onClick );
 	main.addEventListener( 'submit', onSubmit );
+	main.addEventListener( 'input', onInput );
+	main.addEventListener( 'focusout', () => setTimeout( () => {
+		if ( pending !== null && ! busy() ) {
+			paint( pending );
+		}
+	}, 0 ) );
+	setInterval( tick, 1000 );
+	window.addEventListener( 'resize', () => H.drawWeight() );
 	main.addEventListener( 'keydown', ( e ) => {
 		const card = e.target.closest( '.nw-card[data-id]' );
 		if ( card && e.target === card && ( e.key === 'Enter' || e.key === ' ' ) ) {
@@ -199,7 +362,9 @@ export function mountViews() {
 		const s = store();
 		void state.force;
 		void JSON.stringify( s.tasks );
+		void JSON.stringify( s.items );
+		void JSON.stringify( s.settings );
 		const view = s.view;
-		paint( VIEWS[ view ] ? VIEWS[ view ]() : isPlanned( view ) ? viewSoon( view ) : viewToday() );
+		paint( ( VIEWS[ view ] || viewToday )() );
 	} );
 }

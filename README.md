@@ -8,16 +8,23 @@ Built on [NovaWork](https://github.com/unistudioco/novawork) by UniStudio
 (GPL-2.0-or-later), with permission: its design system, icons, REST and data
 layer, dialog, dropdowns and view loop are reused here.
 
-## Status
+## What it does (v1.0.0)
 
-| Phase | What | State |
-|---|---|---|
-| 1 | Today (your three), Inbox, Board | ✅ v0.1.0 |
-| 2 | Health: workout sessions and program, body (weight, photos) | next |
-| 3 | Health: meals library, week plan, macros | |
-| 4 | Money: income, spending, debts, wishlist | |
-| 5 | Goals, Decisions | |
-| 6 | Weekly review with Claude, reminders | |
+| Screen | |
+|---|---|
+| Today | Your three (max 3), this week's minimums, coach note, wishlist top 3, done today, open tasks by area |
+| Inbox | Capture a task or an idea in one line; sort it to today or Next |
+| Board | Now / Next / Later / Done with drag, area filter |
+| Goals | Seven life areas, goals with progress and one next step |
+| Health · Workout | Session logger (kg, reps, RIR, rest timer, next-time load), 7-day program with weeks 1–4, records |
+| Health · Body | Weight log with weekly average chart, goal weight, monthly photos |
+| Health · Meals | Your meals library (ingredients → nutrition), today's 4 meals, week plan, macro targets |
+| Money | Income, spending, debts with payments, wishlist (photos, categories, grid/list, drag, bought) |
+| Decisions | Open questions with a date to decide; decided answers |
+| Review | The week's numbers from your data, "Copy for Claude", the review with accept / reject |
+
+**Import** (header) loads a `content.json`, or a `.zip` with `content.json` and
+its photos. Personal content is imported this way, never committed here.
 
 ## Install (local, e.g. Local by Flywheel)
 
@@ -42,8 +49,9 @@ composer install   # dev tools only
 composer test      # phpcs (WPCS) + phpstan level 6
 ```
 
-Data lives in the WordPress database (`{prefix}mizan_tasks`), never in this
-repository. REST API: `/wp-json/mizan/v1/` (`sync`, `tasks`).
+Data lives in the WordPress database, never in this
+repository. Tables: `{prefix}mizan_tasks`, `{prefix}mizan_items` (every other record, typed in `src/Data/ItemTypes.php`).
+REST API: `/wp-json/mizan/v1/` (`sync`, `tasks`, `items`, `media`, `settings`, `import`).
 
 ## License
 

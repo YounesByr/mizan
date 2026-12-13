@@ -36,6 +36,10 @@ final class Plugin {
 	private const CONTROLLERS = array(
 		Rest\SyncController::class,
 		Rest\TasksController::class,
+		Rest\ItemsController::class,
+		Rest\MediaController::class,
+		Rest\SettingsController::class,
+		Rest\ImportController::class,
 	);
 
 	/**

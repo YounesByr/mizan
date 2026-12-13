@@ -1,0 +1,799 @@
+/**
+ * Health: Workout (session logger and program), Body (weight, photos), Meals
+ * (day plan, week plan, library, macros). Markup from the approved mockup,
+ * on NovaWork's components.
+ */
+import { ic, icf } from '../lib/icons.js';
+import { __, sprintf } from '../lib/i18n.js';
+import { esc, clock, dayStart } from '../lib/format.js';
+import { toast } from '../lib/ui.js';
+import { store, items, item, setting, todayISO, iso, parse, fmt, cpair } from './model.js';
+import { saveItem, deleteItem, saveSettings } from './actions.js';
+import { openForm } from './form.js';
+import { openDialog, closeDialog } from './dialog.js';
+
+export const ui = { tab: 'workout', wk: 'session', exIdx: 0, progDay: 0, rirFor: null, range: 30, meal: 'day', mealCat: 'all' };
+
+const RIRC = [ 'red', 'red', 'amber', 'amber', 'emerald', 'emerald', 'blue' ];
+export const rirBadge = ( v ) => ( v === null || v === undefined || v === '' ? '<span class="mz-rir mz-rir-x">–</span>' : `<span class="mz-rir" style="--nw-c:var(--nw-c-${ RIRC[ Math.min( Number( v ), 6 ) ] })">${ Number( v ) >= 6 ? '6+' : Number( v ) }</span>` );
+const muscTag = ( m ) => `<span class="mz-mtag">${ esc( m ) }</span>`;
+const seg = ( name, list, current, cls = '' ) =>
+	`<div class="nw-tabs nw-seg${ cls ? ' ' + cls : '' }" role="tablist"><span class="nw-ind" aria-hidden="true"></span>${ list
+		.map( ( [ k, l, i ] ) => `<button class="nw-tab${ current === k ? ' nw-on' : '' }" type="button" role="tab" aria-selected="${ current === k }" data-act="${ name }" data-v="${ k }">${ i ? ( current === k ? icf( i, 16 ) : ic( i, 16 ) ) : '' }${ esc( l ) }</button>` )
+		.join( '' ) }</div>`;
+const empty = ( icon, title, text, button ) => `<div class="mz-wempty">${ ic( icon, 26 ) }<b>${ esc( title ) }</b><span>${ esc( text ) }</span>${ button || '' }</div>`;
+const btn = ( act, label, icon, cls = '', data = '' ) => `<button class="nw-btn${ cls ? ' ' + cls : '' }" type="button" data-act="${ act }"${ data }>${ icon ? ic( icon, 15 ) : '' }${ esc( label ) }</button>`;
+const exName = ( id ) => ( item( id ) || { name: __( 'Deleted exercise', 'mizan' ) } ).name;
+
+export function viewHealth() {
+	const tabs = seg( 'h-tab', [ [ 'workout', __( 'Workout', 'mizan' ), 'barbell' ], [ 'body', __( 'Body', 'mizan' ), 'heartbeat' ], [ 'meals', __( 'Meals', 'mizan' ), 'fork-knife' ] ], ui.tab );
+	let body;
+	if ( ui.tab === 'body' ) {
+		body = tabs + vBody();
+	} else if ( ui.tab === 'meals' ) {
+		body = tabs + seg( 'm-view', [ [ 'day', __( 'Today', 'mizan' ), 'sun' ], [ 'week', __( 'Week', 'mizan' ), 'calendar-blank' ] ], ui.meal, 'mz-mseg' ) + ( ui.meal === 'week' ? vWeek() : vDay() ) + vLibrary();
+	} else {
+		body = tabs + seg( 'wk-view', [ [ 'session', __( 'Session', 'mizan' ), 'play' ], [ 'program', __( 'Program', 'mizan' ), 'list-checks' ] ], ui.wk, 'mz-mseg' ) + ( ui.wk === 'program' ? vProgram() : vSession() );
+	}
+	return `<div class="nw-view-head"><div><h1>${ esc( __( 'Health', 'mizan' ) ) }</h1><p>${ esc( __( 'Log while you do it. Your coach reads it at the end of the week.', 'mizan' ) ) }</p></div></div>` + body;
+}
+
+/* ================= Workout ================= */
+const days = () => items( 'day' );
+const sessions = () => items( 'session' ).sort( ( a, b ) => ( b.started || 0 ) - ( a.started || 0 ) );
+const activeSession = () => sessions().find( ( s ) => ! s.finished && s.date === todayISO() ) || null;
+const weekStart = ( d = new Date() ) => {
+	const x = new Date( d );
+	x.setHours( 0, 0, 0, 0 );
+	x.setDate( x.getDate() - ( ( x.getDay() + 6 ) % 7 ) );
+	return x;
+};
+const thisWeekSessions = () => sessions().filter( ( s ) => s.finished && parse( s.date ) >= weekStart() );
+
+/** What you lifted last time for an exercise: the latest finished session that has it. */
+function lastSets( exId, beforeId ) {
+	const s = sessions().find( ( x ) => x.id !== beforeId && x.finished && ( x.sets || [] ).some( ( k ) => k.exId === exId && k.done ) );
+	return s ? s.sets.filter( ( k ) => k.exId === exId && k.done ) : [];
+}
+
+/** Next time: if every set reached the top of the rep range with RIR ≥ 2, add 2.5 kg. */
+function nextTime( exId, planRow ) {
+	const last = lastSets( exId );
+	if ( ! last.length ) {
+		return null;
+	}
+	const top = Number( String( ( planRow && planRow.reps ) || '' ).split( /[–-]/ ).pop() ) || 0;
+	const kg = Math.max( ...last.map( ( k ) => Number( k.kg ) || 0 ) );
+	const hit = top && last.every( ( k ) => Number( k.reps ) >= top && ( k.rir === null || k.rir >= 2 ) );
+	return hit ? { kg: kg + 2.5, reps: String( planRow.reps ).split( /[–-]/ )[ 0 ], why: sprintf( /* translators: %d: reps. */ __( 'You hit %d reps on every set: add 2.5 kg.', 'mizan' ), top ) } : { kg, reps: '', why: __( 'Same weight: beat last time’s reps.', 'mizan' ) };
+}
+
+function vSession() {
+	if ( ! days().length ) {
+		return empty( 'barbell', __( 'Set up your program first', 'mizan' ), __( 'Your week of training days, then the exercises of each day.', 'mizan' ), btn( 'wk-setup', __( 'Create my 7-day split', 'mizan' ), 'plus', 'nw-primary' ) );
+	}
+	const s = activeSession();
+	const right = sessionSide( s );
+	if ( ! s ) {
+		const last = sessions()[ 0 ];
+		const train = days().filter( ( d ) => ! d.rest );
+		const idx = last ? ( days().findIndex( ( d ) => d.id === last.dayId ) + 1 ) % days().length : 0;
+		const next = days()[ idx ] || train[ 0 ];
+		const opts = days()
+			.map( ( d ) => `<option value="${ d.id }"${ next && d.id === next.id ? ' selected' : '' }>${ esc( d.name ) }</option>` )
+			.join( '' );
+		const doneToday = sessions().find( ( x ) => x.finished && x.date === todayISO() );
+		return `<div class="nw-focus"><div class="nw-stack"><section class="nw-panel mz-start">${ doneToday ? `<div class="mz-coach">${ icf( 'check-circle' ) }<p>${ esc( sprintf( /* translators: %s: day name. */ __( 'Today’s session (%s) is done. Rest well.', 'mizan' ), doneToday.name ) ) }</p></div>` : '' }<h3>${ esc( __( 'Start a session', 'mizan' ) ) }</h3><p class="mz-tgt">${ esc(
+			__( 'Pick the day of your program. Each set is logged as you do it.', 'mizan' )
+		) }</p><div class="nw-two"><select id="mz-start-day" data-nw-sel>${ opts }</select>${ btn( 'wk-start', __( 'Start', 'mizan' ), 'play', 'nw-primary' ) }</div></section></div><div class="nw-stack nw-side">${ right }</div></div>`;
+	}
+	const day = item( s.dayId );
+	const exIds = [ ...new Set( ( s.sets || [] ).map( ( k ) => k.exId ) ) ];
+	if ( ui.exIdx >= exIds.length ) {
+		ui.exIdx = 0;
+	}
+	const exId = exIds[ ui.exIdx ];
+	const ex = item( exId ) || { name: exName( exId ), muscles: [] };
+	const planRow = day && ( day.exercises || [] ).find( ( r ) => r.exId === exId );
+	const setsOf = ( id ) => s.sets.map( ( k, i ) => [ k, i ] ).filter( ( [ k ] ) => k.exId === id );
+	const mine = setsOf( exId );
+	const doneN = mine.filter( ( [ k ] ) => k.done ).length;
+	const exDone = ( id ) => setsOf( id ).every( ( [ k ] ) => k.done );
+	const total = s.sets.length;
+	const allDone = s.sets.filter( ( k ) => k.done ).length;
+	const last = lastSets( exId, s.id );
+	const nt = nextTime( exId, planRow );
+	const lastDone = Math.max( 0, ...s.sets.filter( ( k ) => k.done ).map( ( k ) => k.at || 0 ) );
+
+	const strip = `<div class="mz-exstrip">${ exIds
+		.map( ( id, i ) => {
+			const e = item( id ) || {};
+			return `<button class="mz-exthumb${ i === ui.exIdx ? ' nw-on' : '' }${ exDone( id ) ? ' mz-xdone' : '' }" type="button" data-act="wk-ex" data-v="${ i }" title="${ esc( exName( id ) ) }" aria-label="${ esc( exName( id ) ) }"><span class="mz-xpic">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'image', 22 ) }${ exDone( id ) ? `<i class="mz-xok">${ icf( 'check-circle', 18 ) }</i>` : '' }</span></button>`;
+		} )
+		.join( '' ) }<button class="mz-exthumb mz-xadd" type="button" data-act="wk-add-ex" title="${ esc( __( 'Add exercise', 'mizan' ) ) }" aria-label="${ esc( __( 'Add exercise', 'mizan' ) ) }"><span class="mz-xpic">${ ic( 'plus', 22 ) }</span></button></div>`;
+
+	const rows = mine
+		.map( ( [ k, i ], n ) => {
+			const prev = last[ n ];
+			return (
+				`<tr class="${ k.done ? 'mz-done' : '' }${ n === doneN ? ' mz-cur' : '' }"><td><span class="mz-setn">${ n + 1 }</span></td><td class="mz-tgtc">${ prev ? esc( `${ prev.kg } kg × ${ prev.reps }` ) : '—' }</td>` +
+				`<td><input class="mz-cell mz-in" inputmode="decimal" data-set="${ i }" data-f="kg" value="${ k.kg || '' }" placeholder="${ prev ? prev.kg : 'kg' }" aria-label="${ esc( sprintf( __( 'Set %d weight, kg', 'mizan' ), n + 1 ) ) }"></td>` +
+				`<td><input class="mz-cell mz-in" inputmode="numeric" data-set="${ i }" data-f="reps" value="${ k.reps || '' }" placeholder="${ esc( ( planRow && planRow.reps ) || ( prev ? prev.reps : '' ) ) }" aria-label="${ esc( sprintf( __( 'Set %d reps', 'mizan' ), n + 1 ) ) }"></td>` +
+				`<td><button class="mz-rirbtn" type="button" data-act="wk-rir" data-v="${ i }" aria-label="${ esc( sprintf( __( 'Set %d RIR', 'mizan' ), n + 1 ) ) }">${ rirBadge( k.rir ) }</button></td>` +
+				`<td><button class="nw-check" type="button" data-act="wk-set" data-v="${ i }" aria-label="${ esc( sprintf( __( 'Set %d done', 'mizan' ), n + 1 ) ) }">${ ic( 'check' ) }</button></td></tr>` +
+				( ui.rirFor === i
+					? `<tr class="mz-rirpick"><td colspan="6"><div><span>${ esc( __( 'Reps left in the tank', 'mizan' ) ) }</span>${ [ 0, 1, 2, 3, 4, 5, 6 ].map( ( v ) => `<button type="button" data-act="wk-rirv" data-v="${ v }" aria-label="RIR ${ v }">${ rirBadge( v ) }</button>` ).join( '' ) }</div></td></tr>`
+					: '' )
+			);
+		} )
+		.join( '' );
+
+	const left =
+		`<div class="nw-panel mz-sbar"><div class="mz-sb"><small>${ esc( __( 'Session', 'mizan' ) ) }</small><b class="nw-tnum" data-since="${ s.started }">${ clock( Date.now() - s.started ) }</b></div>` +
+		`<div class="mz-sb"><small>${ esc( __( 'Rest', 'mizan' ) ) }</small><b class="nw-tnum mz-rest">${ ic( 'timer', 16 ) }<span${ lastDone ? ` data-since="${ lastDone }"` : '' }>${ lastDone ? clock( Date.now() - lastDone ) : '0:00' }</span></b></div>` +
+		`<div class="mz-sb mz-sbg"><small>${ esc( sprintf( /* translators: 1: day, 2: sets done, 3: all sets. */ __( '%1$s · %2$d of %3$d sets', 'mizan' ), s.name, allDone, total ) ) }</small><div class="nw-pbar"><i style="width:${ total ? Math.round( ( 100 * allDone ) / total ) : 0 }%"></i></div></div>` +
+		btn( 'wk-finish', __( 'Finish', 'mizan' ), 'flag-banner', 'nw-primary' ) +
+		`</div>` +
+		strip +
+		( exId
+			? `<section class="nw-panel mz-exp"><div class="mz-exh"><div><h2>${ esc( ex.name ) }</h2><p>${ esc(
+				sprintf( /* translators: 1: set number, 2: sets, 3: plan like "3 × 8–12". */ __( 'Set %1$d of %2$d', 'mizan' ), Math.min( doneN + 1, mine.length ), mine.length ) + ( planRow ? ` · ${ planRow.sets } × ${ planRow.reps }${ planRow.rir ? ' · RIR ' + String( planRow.rir ).split( ',' )[ 0 ] : '' }` : '' )
+			) }</p></div><div class="mz-mtags">${ ( ex.muscles || [] ).map( muscTag ).join( '' ) }</div></div>` +
+			`<div class="mz-chips">${ btn( 'wk-info', __( 'Info', 'mizan' ), 'info', 'nw-sm', ` data-id="${ exId }"` ) }${ btn( 'wk-swap', __( 'Swap', 'mizan' ), 'swap', 'nw-sm' ) }${ btn( 'wk-history', __( 'History', 'mizan' ), 'clock-counter-clockwise', 'nw-sm', ` data-id="${ exId }"` ) }</div>` +
+			( nt ? `<div class="mz-gain">${ ic( 'trend-up', 18 ) }<div class="nw-grow"><small>${ esc( __( 'Next time', 'mizan' ) ) }</small><b>${ esc( nt.kg + ' kg' + ( nt.reps ? ' × ' + nt.reps : '' ) ) }</b></div><span>${ esc( nt.why ) }</span></div>` : '' ) +
+			`<table class="mz-sets mz-sets2"><thead><tr><th>${ esc( __( 'Set', 'mizan' ) ) }</th><th>${ esc( __( 'Last time', 'mizan' ) ) }</th><th>Kg</th><th>${ esc( __( 'Reps', 'mizan' ) ) }</th><th>RIR</th><th>${ ic( 'check', 14 ) }</th></tr></thead><tbody>${ rows }</tbody></table>` +
+			`<div class="mz-exfoot">${ btn( 'wk-add-set', __( 'Add set', 'mizan' ), 'plus', 'nw-sm' ) }<span class="mz-rirkey">RIR ${ [ 0, 2, 4, 6 ].map( rirBadge ).join( '' ) }<span>${ esc( __( 'failure → easy', 'mizan' ) ) }</span></span></div></section>`
+			: empty( 'barbell', __( 'No exercises in this session', 'mizan' ), __( 'Add one with +, or add exercises to this day in Program.', 'mizan' ) ) );
+	return `<div class="nw-focus"><div class="nw-stack">${ left }</div><div class="nw-stack nw-side">${ right }</div></div>`;
+}
+
+function sessionSide( s ) {
+	const week = thisWeekSessions();
+	const vol = week.reduce( ( a, x ) => a + ( x.sets || [] ).filter( ( k ) => k.done ).reduce( ( b, k ) => b + ( Number( k.kg ) || 0 ) * ( Number( k.reps ) || 0 ), 0 ), 0 );
+	const upNext = s ? [ ...new Set( s.sets.map( ( k ) => k.exId ) ) ].slice( ui.exIdx + 1 ) : [];
+	// Personal records: best weight per exercise, most recent first.
+	const best = {};
+	sessions()
+		.slice()
+		.reverse()
+		.forEach( ( x ) => ( x.sets || [] ).filter( ( k ) => k.done && k.kg ).forEach( ( k ) => {
+			if ( ! best[ k.exId ] || k.kg > best[ k.exId ].kg || ( k.kg === best[ k.exId ].kg && k.reps > best[ k.exId ].reps ) ) {
+				best[ k.exId ] = { kg: k.kg, reps: k.reps, date: x.date };
+			}
+		} ) );
+	const prs = Object.entries( best ).sort( ( a, b ) => ( b[ 1 ].date > a[ 1 ].date ? 1 : -1 ) ).slice( 0, 4 );
+	return (
+		`<section><div class="nw-label">${ esc( __( 'This week', 'mizan' ) ) }</div><div class="nw-kpis" style="margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))"><div class="nw-kpi"><span>${ esc( __( 'Sessions', 'mizan' ) ) }</span><b>${ week.length } / ${ setting( 'gymGoal' ) || 5 }</b><small>${ esc(
+			sprintf( /* translators: %d: minimum sessions. */ __( 'Minimum %d', 'mizan' ), setting( 'gymMin' ) || 3 )
+		) }</small></div><div class="nw-kpi"><span>${ esc( __( 'Volume', 'mizan' ) ) }</span><b>${ Math.round( vol ).toLocaleString() } kg</b><small>${ esc( __( 'kg × reps, done sets', 'mizan' ) ) }</small></div></div></section>` +
+		( s ? `<section><div class="nw-label">${ esc( __( 'Up next', 'mizan' ) ) }</div><div class="nw-list">${ upNext.length ? upNext.map( ( id ) => `<div class="nw-row">${ ic( 'barbell' ) }<span class="nw-grow">${ esc( exName( id ) ) }</span><span class="nw-due">${ s.sets.filter( ( k ) => k.exId === id ).length } ${ esc( __( 'sets', 'mizan' ) ) }</span></div>` ).join( '' ) : `<div class="nw-row">${ ic( 'check' ) }<span class="nw-grow">${ esc( __( 'Last exercise of the session', 'mizan' ) ) }</span></div>` }</div></section>` : '' ) +
+		`<section><div class="nw-label">${ esc( __( 'Personal records', 'mizan' ) ) }</div>${ prs.length ? `<div class="nw-list">${ prs.map( ( [ id, p ] ) => `<div class="nw-row"><span class="nw-badge nw-done">PR</span><span class="nw-grow">${ esc( exName( Number( id ) ) + ' · ' + p.kg + ' kg × ' + p.reps ) }</span><span class="nw-due">${ esc( fmt( p.date ) ) }</span></div>` ).join( '' ) }</div>` : `<div class="nw-empty">${ ic( 'trend-up' ) }${ esc( __( 'Your records appear after your first sessions.', 'mizan' ) ) }</div>` }</section>`
+	);
+}
+
+function vProgram() {
+	const list = days();
+	if ( ! list.length ) {
+		return empty( 'list-checks', __( 'No program yet', 'mizan' ), __( 'Start from your split: Upper / Lower / Rest / Upper / Lower / Rest / Shoulders & Arms.', 'mizan' ), btn( 'wk-setup', __( 'Create my 7-day split', 'mizan' ), 'plus', 'nw-primary' ) );
+	}
+	if ( ui.progDay >= list.length ) {
+		ui.progDay = 0;
+	}
+	const tabs = `<div class="nw-tabs nw-line mz-ptabs" role="tablist" aria-label="${ esc( __( 'Program days', 'mizan' ) ) }"><span class="nw-ind" aria-hidden="true"></span>${ list
+		.map( ( d, i ) => `<button class="nw-tab${ i === ui.progDay ? ' nw-on' : '' }" type="button" role="tab" aria-selected="${ i === ui.progDay }" data-act="wk-pday" data-v="${ i }" title="${ esc( sprintf( __( 'Day %d', 'mizan' ), i + 1 ) ) }">${ esc( d.name ) }</button>` )
+		.join( '' ) }</div>`;
+	const head = `<div class="nw-view-head" style="margin:0 0 16px"><div><h2 class="mz-h2">${ esc( __( 'Your program', 'mizan' ) ) }</h2><p>${ esc( sprintf( /* translators: 1: days, 2: training days. */ __( '%1$d-day cycle · %2$d training days. Weeks 1–4, then deload.', 'mizan' ), list.length, list.filter( ( d ) => ! d.rest ).length ) ) }</p></div><div class="nw-acts">${ btn( 'wk-day-edit', __( 'Edit day', 'mizan' ), 'pencil-simple' ) }${ btn( 'wk-exercises', __( 'Exercises', 'mizan' ), 'barbell' ) }</div></div>`;
+	return head + tabs + `<div id="mz-pbody">${ programBody() }</div>`;
+}
+
+export function programBody() {
+	const d = days()[ ui.progDay ];
+	if ( ! d ) {
+		return '';
+	}
+	if ( d.rest ) {
+		return empty( 'moon-stars', __( 'Rest day', 'mizan' ), __( 'Walk, stretch, sleep by 23:00. Muscle grows on rest days.', 'mizan' ) );
+	}
+	const rows = d.exercises || [];
+	return (
+		`<div class="nw-label" style="margin-top:22px">${ esc( sprintf( __( '%d exercises', 'mizan' ), rows.length ) ) }${ btn( 'wk-plan-add', __( 'Add exercise', 'mizan' ), 'plus', 'nw-sm nw-primary' ).replace( 'class="nw-btn', 'style="letter-spacing:0;text-transform:none" class="nw-btn' ) }</div>` +
+		( rows.length
+			? `<div class="mz-pex">${ rows
+				.map( ( r, i ) => {
+					const e = item( r.exId ) || { name: exName( r.exId ), muscles: [] };
+					const rir = String( r.rir || '2,2,2,1' ).split( ',' ).map( ( x ) => x.trim() );
+					return `<article class="nw-panel mz-pexi"><header><span class="mz-pxi">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'image', 20 ) }</span><div class="nw-grow"><b>${ esc( e.name ) }</b><div class="mz-mtags">${ ( e.muscles || [] ).map( muscTag ).join( '' ) }</div></div><button class="nw-iconbtn nw-sqbtn" type="button" data-act="wk-plan-edit" data-v="${ i }" aria-label="${ esc(
+						sprintf( __( 'Edit %s', 'mizan' ), e.name )
+					) }">${ ic( 'dots-three-vertical', 16 ) }</button></header><div class="mz-weeks">${ [ 0, 1, 2, 3 ]
+						.map( ( w ) => `<div class="mz-week1"><b>${ esc( sprintf( __( 'Week %d', 'mizan' ), w + 1 ) ) }</b>${ Array.from( { length: r.sets || 3 }, ( _, k ) => `<div class="mz-wset"><span class="mz-setn">${ k + 1 }</span><span>${ esc( ( r.reps || '8–12' ) + ' ' + __( 'reps', 'mizan' ) ) }</span>${ rirBadge( rir[ w ] ?? rir[ rir.length - 1 ] ) }</div>` ).join( '' ) }</div>` )
+						.join( '' ) }</div></article>`;
+				} )
+				.join( '' ) }</div>`
+			: empty( 'barbell', __( 'No exercises on this day', 'mizan' ), __( 'Add the exercises you do, with sets, reps and RIR.', 'mizan' ) ) )
+	);
+}
+
+/* ---------- workout actions ---------- */
+export async function setupSplit() {
+	const names = [ 'Upper A', 'Lower A', 'Rest', 'Upper B', 'Lower B', 'Rest', 'Shoulders & Arms' ];
+	for ( const n of names ) {
+		await saveItem( 'day', null, { name: n, rest: n === 'Rest', exercises: [] } );
+	}
+	toast( __( 'Your 7-day split is ready. Add exercises to each day.', 'mizan' ) );
+}
+
+export function startSession( dayId ) {
+	const d = item( dayId );
+	if ( ! d ) {
+		return;
+	}
+	const sets = [];
+	( d.exercises || [] ).forEach( ( r ) => {
+		const last = lastSets( r.exId );
+		for ( let k = 0; k < ( r.sets || 3 ); k++ ) {
+			sets.push( { exId: r.exId, kg: last[ k ] ? last[ k ].kg : last.length ? last[ last.length - 1 ].kg : 0, reps: 0, rir: null, done: false } );
+		}
+	} );
+	ui.exIdx = 0;
+	return saveItem( 'session', null, { date: todayISO(), dayId, name: d.name, started: Date.now(), finished: 0, sets } );
+}
+
+let saveTimer = null;
+/** Change one set; saved after a short pause so typing stays smooth. */
+export function updateSet( i, patch, now ) {
+	const s = activeSession();
+	if ( ! s ) {
+		return;
+	}
+	const sets = s.sets.map( ( k, j ) => ( j === i ? Object.assign( {}, k, patch ) : k ) );
+	const next = Object.assign( {}, s, { sets } );
+	store().upsert( 'items', next );
+	clearTimeout( saveTimer );
+	const run = () => saveItem( 'session', s.id, { sets: sets.map( ( k ) => ( { exId: k.exId, kg: k.kg, reps: k.reps, rir: k.rir, done: k.done, at: k.at || 0 } ) ) } );
+	if ( now ) {
+		run();
+	} else {
+		saveTimer = setTimeout( run, 600 );
+	}
+}
+
+export function toggleSet( i ) {
+	const s = activeSession();
+	const k = s && s.sets[ i ];
+	if ( ! k ) {
+		return;
+	}
+	const row = document.querySelector( `[data-set="${ i }"][data-f="kg"]` );
+	const reps = document.querySelector( `[data-set="${ i }"][data-f="reps"]` );
+	const patch = { done: ! k.done, at: Date.now() };
+	if ( row ) {
+		patch.kg = Number( row.value || row.placeholder ) || 0;
+	}
+	if ( reps ) {
+		patch.reps = Number( reps.value || String( reps.placeholder ).split( /[–-]/ )[ 0 ] ) || 0;
+	}
+	if ( patch.done && ( k.rir === null || k.rir === undefined ) ) {
+		patch.rir = 2;
+	}
+	updateSet( i, patch, true );
+}
+
+export const setRir = ( i, v ) => updateSet( i, { rir: v }, true );
+
+export function addSet() {
+	const s = activeSession();
+	if ( ! s ) {
+		return;
+	}
+	const exIds = [ ...new Set( s.sets.map( ( k ) => k.exId ) ) ];
+	const exId = exIds[ ui.exIdx ];
+	const mine = s.sets.filter( ( k ) => k.exId === exId );
+	const lastI = s.sets.lastIndexOf( mine[ mine.length - 1 ] );
+	const sets = s.sets.slice();
+	sets.splice( lastI + 1, 0, { exId, kg: mine.length ? mine[ mine.length - 1 ].kg : 0, reps: 0, rir: null, done: false } );
+	saveItem( 'session', s.id, { sets } );
+}
+
+export function finishSession() {
+	const s = activeSession();
+	if ( s ) {
+		saveItem( 'session', s.id, { finished: Date.now() }, __( 'Session saved. Well done.', 'mizan' ) );
+	}
+}
+
+export function pickExercise( title, onPick ) {
+	const list = items( 'exercise' );
+	const rows = list.length
+		? `<div class="nw-list mz-picklist">${ list.map( ( e ) => `<button class="nw-row" type="button" data-pick="${ e.id }"><span class="mz-wthumb">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'barbell' ) }</span><span class="nw-grow"><b>${ esc( e.name ) }</b><small>${ esc( ( e.muscles || [] ).join( ', ' ) ) }</small></span></button>` ).join( '' ) }</div>`
+		: `<div class="nw-empty">${ ic( 'barbell' ) }${ esc( __( 'No exercises yet. Create your first one.', 'mizan' ) ) }</div>`;
+	openDialog( title, rows + `<div class="nw-dlg-actions"><button class="nw-btn" type="button" data-new-ex>${ ic( 'plus', 15 ) }${ esc( __( 'New exercise', 'mizan' ) ) }</button><span class="nw-sp"></span><button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Close', 'mizan' ) ) }</button></div>`, async () => true );
+	const form = document.getElementById( 'nw-dlg-form' );
+	form.querySelectorAll( '[data-pick]' ).forEach( ( b ) => b.addEventListener( 'click', () => {
+		closeDialog();
+		onPick( Number( b.dataset.pick ) );
+	} ) );
+	form.querySelector( '[data-new-ex]' ).addEventListener( 'click', () => editExercise( null, ( id ) => onPick( id ) ) );
+}
+
+export function editExercise( id, then ) {
+	const e = id ? item( id ) : { name: '', muscles: [], img: 0, notes: '' };
+	openForm( {
+		title: id ? __( 'Edit exercise', 'mizan' ) : __( 'New exercise', 'mizan' ),
+		fields: [
+			{ name: 'name', label: __( 'Name', 'mizan' ), required: true, big: true, autofocus: true, placeholder: __( 'e.g. Bench press', 'mizan' ) },
+			{ name: 'img', label: __( 'Photo', 'mizan' ), type: 'image', url: e.imgUrl },
+			{ name: 'muscles', label: __( 'Muscles (one per line)', 'mizan' ), type: 'lines', placeholder: 'Chest\nTriceps' },
+			{ name: 'notes', label: __( 'Notes (form cues, video link…)', 'mizan' ), type: 'textarea' },
+		],
+		values: e,
+		save: async ( v ) => {
+			const saved = await saveItem( 'exercise', id, v );
+			if ( saved && then ) {
+				setTimeout( () => then( saved.id ), 0 );
+			}
+			return saved;
+		},
+		remove: id ? () => deleteItem( id, __( 'Deleted.', 'mizan' ) ) : null,
+	} );
+}
+
+export function editPlanRow( dayIdx, rowIdx ) {
+	const d = days()[ dayIdx ];
+	const rows = ( d.exercises || [] ).slice();
+	const r = rowIdx === null ? null : rows[ rowIdx ];
+	const open = ( exId, row ) =>
+		openForm( {
+			title: exName( exId ),
+			fields: [
+				{ name: 'sets', label: __( 'Sets', 'mizan' ), type: 'number', step: 1, half: true },
+				{ name: 'reps', label: __( 'Reps', 'mizan' ), half: true, placeholder: '8–12' },
+				{ name: 'rir', label: __( 'RIR for weeks 1–4 (comma-separated)', 'mizan' ), placeholder: '3,2,2,1' },
+				{ type: 'html', html: `<div class="nw-field"><button class="nw-btn nw-sm" type="button" data-edit-ex="${ exId }">${ ic( 'pencil-simple', 14 ) }${ esc( __( 'Edit the exercise (name, photo, muscles)', 'mizan' ) ) }</button></div>` },
+			],
+			values: row || { sets: 3, reps: '8–12', rir: '3,2,2,1' },
+			save: ( v ) => {
+				const next = { exId, sets: Math.max( 1, Math.round( v.sets ) || 3 ), reps: v.reps || '8–12', rir: v.rir };
+				if ( rowIdx === null ) {
+					rows.push( next );
+				} else {
+					rows[ rowIdx ] = next;
+				}
+				return saveItem( 'day', d.id, { exercises: rows } );
+			},
+			remove:
+				rowIdx === null
+					? null
+					: () => {
+						rows.splice( rowIdx, 1 );
+						return saveItem( 'day', d.id, { exercises: rows } );
+					},
+			wire: ( form ) => form.querySelector( '[data-edit-ex]' ).addEventListener( 'click', () => editExercise( exId ) ),
+		} );
+	if ( r ) {
+		open( r.exId, r );
+	} else {
+		pickExercise( __( 'Add an exercise', 'mizan' ), ( exId ) => open( exId, null ) );
+	}
+}
+
+export function editDay( dayIdx ) {
+	const d = days()[ dayIdx ];
+	openForm( {
+		title: __( 'Edit day', 'mizan' ),
+		fields: [
+			{ name: 'name', label: __( 'Name', 'mizan' ), required: true },
+			{ name: 'rest', label: __( 'Kind', 'mizan' ), type: 'select', options: [ [ '0', __( 'Training day', 'mizan' ) ], [ '1', __( 'Rest day', 'mizan' ) ] ] },
+		],
+		values: { name: d.name, rest: d.rest ? '1' : '0' },
+		save: ( v ) => saveItem( 'day', d.id, { name: v.name, rest: v.rest === '1' } ),
+	} );
+}
+
+export function exerciseHistory( exId ) {
+	const rows = sessions()
+		.filter( ( s ) => ( s.sets || [] ).some( ( k ) => k.exId === exId && k.done ) )
+		.slice( 0, 12 )
+		.map( ( s ) => `<div class="nw-row"><span class="nw-due">${ esc( fmt( s.date ) ) }</span><span class="nw-grow">${ esc( s.sets.filter( ( k ) => k.exId === exId && k.done ).map( ( k ) => `${ k.kg }×${ k.reps }` ).join( ' · ' ) ) }</span></div>` )
+		.join( '' );
+	openDialog( exName( exId ), ( rows ? `<div class="nw-list">${ rows }</div>` : `<div class="nw-empty">${ esc( __( 'No sets logged yet.', 'mizan' ) ) }</div>` ) + `<div class="nw-dlg-actions"><span class="nw-sp"></span><button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Close', 'mizan' ) ) }</button></div>`, async () => true );
+}
+
+export function addExerciseToSession() {
+	const s = activeSession();
+	pickExercise( __( 'Add an exercise', 'mizan' ), ( exId ) => {
+		const sets = s.sets.concat( [ 0, 1, 2 ].map( () => ( { exId, kg: 0, reps: 0, rir: null, done: false } ) ) );
+		ui.exIdx = new Set( sets.map( ( k ) => k.exId ) ).size - 1;
+		saveItem( 'session', s.id, { sets } );
+	} );
+}
+
+export function swapExercise() {
+	const s = activeSession();
+	const exIds = [ ...new Set( s.sets.map( ( k ) => k.exId ) ) ];
+	const from = exIds[ ui.exIdx ];
+	pickExercise( __( 'Swap for', 'mizan' ), ( exId ) => saveItem( 'session', s.id, { sets: s.sets.map( ( k ) => ( k.exId === from && ! k.done ? Object.assign( {}, k, { exId } ) : k ) ) } ) );
+}
+
+/* ================= Body ================= */
+const weights = () => items( 'weight' ).sort( ( a, b ) => ( a.date < b.date ? -1 : 1 ) );
+
+function vBody() {
+	const all = weights();
+	const from = new Date();
+	from.setDate( from.getDate() - ui.range );
+	const shown = all.filter( ( w ) => parse( w.date ) >= from );
+	const cur = all.length ? all[ all.length - 1 ].kg : 0;
+	const month = all.filter( ( w ) => parse( w.date ) >= new Date( Date.now() - 30 * 864e5 ) );
+	const chg = month.length > 1 ? ( month[ month.length - 1 ].kg - month[ 0 ].kg ).toFixed( 1 ) : '0.0';
+	const weeksAvg = [ 3, 2, 1, 0 ].map( ( n ) => {
+		const s = weekStart();
+		s.setDate( s.getDate() - 7 * n );
+		const e = new Date( s );
+		e.setDate( e.getDate() + 7 );
+		const ws = all.filter( ( w ) => parse( w.date ) >= s && parse( w.date ) < e );
+		return { from: s, avg: ws.length ? ws.reduce( ( a, w ) => a + w.kg, 0 ) / ws.length : null };
+	} );
+	const photo = ( m, label ) => {
+		const p = items( 'photo' ).find( ( x ) => x.month === m );
+		return `<button class="mz-photo" type="button" data-act="b-photo" data-v="${ m }">${ p && p.imgUrl ? `<img src="${ esc( p.imgUrl ) }" alt="">` : ic( 'camera' ) }<b>${ esc( label ) }</b>${ p ? '' : esc( __( 'Add photo', 'mizan' ) ) }</button>`;
+	};
+	const now = new Date();
+	const prev = new Date( now.getFullYear(), now.getMonth() - 1, 1 );
+	const mKey = ( d ) => d.getFullYear() + '-' + String( d.getMonth() + 1 ).padStart( 2, '0' );
+	const mName = ( d ) => d.toLocaleDateString( undefined, { month: 'long' } );
+	const goal = setting( 'goalKg' );
+
+	const left =
+		`<div class="nw-panel mz-wcard"><div class="mz-whead"><div><small>${ esc( __( 'Current (kg)', 'mizan' ) ) }</small><b class="nw-tnum">${ cur ? cur.toFixed( 1 ) : '—' }</b><span class="mz-wchg">${ esc( __( 'Last 30 days', 'mizan' ) ) } <i>${ ic( chg >= 0 ? 'caret-up' : 'caret-down', 12 ) }${ chg >= 0 ? '+' : '' }${ chg }</i></span></div>${ btn( 'b-log', __( 'Log', 'mizan' ), 'plus', 'nw-primary mz-log' ) }</div>` +
+		`<div class="mz-wtools">${ seg( 'b-range', [ [ 30, __( '30 days', 'mizan' ) ], [ 90, __( '3 months', 'mizan' ) ], [ 365, __( '1 year', 'mizan' ) ] ], ui.range ) }<span class="mz-legend"><i class="mz-lg-d"></i>${ esc( __( 'Daily', 'mizan' ) ) }<i class="mz-lg-a"></i>${ esc( __( 'Weekly average', 'mizan' ) ) }${ goal ? `<i class="mz-lg-g"></i>${ esc( __( 'Goal', 'mizan' ) ) }` : '' }</span></div>` +
+		( shown.length > 1 ? `<div class="mz-chart mz-chart2" id="mz-chart"></div>` : `<div class="mz-wempty" style="padding:40px 0">${ ic( 'heartbeat', 26 ) }<b>${ esc( __( 'Log your weight a few mornings', 'mizan' ) ) }</b><span>${ esc( __( 'The chart appears from the second entry. Same time, after the toilet, before breakfast.', 'mizan' ) ) }</span></div>` ) +
+		`</div><div class="nw-kpis" style="margin-top:0">${ weeksAvg
+			.map( ( w, i ) => `<div class="nw-kpi"><span>${ esc( sprintf( __( 'Week of %s', 'mizan' ), w.from.toLocaleDateString( undefined, { day: 'numeric', month: 'short' } ) ) ) }</span><b>${ w.avg ? w.avg.toFixed( 1 ) + ' kg' : '—' }</b><small>${ esc( i && w.avg && weeksAvg[ i - 1 ].avg ? ( w.avg - weeksAvg[ i - 1 ].avg >= 0 ? '+' : '' ) + ( w.avg - weeksAvg[ i - 1 ].avg ).toFixed( 1 ) + ' kg' : __( 'weekly average', 'mizan' ) ) }</small></div>` )
+			.join( '' ) }</div>`;
+	const right =
+		`<div class="nw-panel"><h3>${ esc( __( 'Monthly photo', 'mizan' ) ) }<span>${ esc( __( 'Same place, same light', 'mizan' ) ) }</span></h3><div class="mz-photos">${ photo( mKey( prev ), mName( prev ) ) }${ photo( mKey( now ), mName( now ) ) }</div></div>` +
+		`<div class="nw-panel"><h3>${ esc( __( 'Goal weight', 'mizan' ) ) }<span>${ goal ? esc( goal + ' kg' ) : esc( __( 'Not set', 'mizan' ) ) }</span></h3>${ btn( 'b-goal', goal ? __( 'Change goal', 'mizan' ) : __( 'Set a goal', 'mizan' ), 'target', 'nw-sm' ) }</div>` +
+		`<div class="nw-panel"><h3>${ esc( __( 'Recent entries', 'mizan' ) ) }<span>${ all.length }</span></h3>${ all.length ? `<div class="nw-log">${ all
+			.slice( -6 )
+			.reverse()
+			.map( ( w ) => `<button class="nw-row mz-rowbtn" type="button" data-act="b-edit" data-id="${ w.id }"><span class="nw-grow">${ esc( fmt( w.date ) ) }</span><span class="mz-amt">${ w.kg.toFixed( 1 ) } kg</span></button>` )
+			.join( '' ) }</div>` : `<div class="nw-empty">${ esc( __( 'No entries yet.', 'mizan' ) ) }</div>` }</div>`;
+	return `<div class="nw-focus"><div class="nw-stack">${ left }</div><div class="nw-stack nw-side">${ right }</div></div>`;
+}
+
+export function drawWeight() {
+	const box = document.getElementById( 'mz-chart' );
+	if ( ! box || ! box.clientWidth ) {
+		return;
+	}
+	const from = new Date();
+	from.setDate( from.getDate() - ui.range );
+	const pts = weights().filter( ( w ) => parse( w.date ) >= from );
+	const t0 = parse( pts[ 0 ].date ).getTime();
+	const t1 = Math.max( parse( pts[ pts.length - 1 ].date ).getTime(), t0 + 864e5 );
+	const avg = pts.map( ( w ) => {
+		const t = parse( w.date ).getTime();
+		const win = pts.filter( ( x ) => {
+			const tx = parse( x.date ).getTime();
+			return tx <= t && tx > t - 7 * 864e5;
+		} );
+		return win.reduce( ( a, x ) => a + x.kg, 0 ) / win.length;
+	} );
+	const goal = setting( 'goalKg' );
+	const vals = pts.map( ( w ) => w.kg ).concat( goal ? [ goal ] : [] );
+	const mn = Math.floor( Math.min( ...vals ) - 0.5 );
+	const mx = Math.ceil( Math.max( ...vals ) + 0.5 );
+	const w = box.clientWidth;
+	const h = box.clientHeight;
+	const l = 34;
+	const r = 12;
+	const t = 12;
+	const b = 26;
+	const x = ( ms ) => l + ( ( ms - t0 ) * ( w - l - r ) ) / ( t1 - t0 );
+	const y = ( v ) => t + ( ( mx - v ) * ( h - t - b ) ) / ( mx - mn || 1 );
+	let s = '<defs><linearGradient id="mzg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--nw-c-blue)" stop-opacity=".28"/><stop offset="1" stop-color="var(--nw-c-blue)" stop-opacity="0"/></linearGradient></defs>';
+	const stepY = mx - mn > 8 ? 2 : 1;
+	for ( let g = mn; g <= mx; g += stepY ) {
+		s += `<line x1="${ l }" x2="${ w - r }" y1="${ y( g ) }" y2="${ y( g ) }" stroke="var(--nw-line)"/><text x="${ l - 8 }" y="${ y( g ) + 4 }" text-anchor="end" font-size="12" fill="var(--nw-faint)" font-family="var(--nw-font-head)">${ g }</text>`;
+	}
+	if ( goal ) {
+		s += `<line x1="${ l }" x2="${ w - r }" y1="${ y( goal ) }" y2="${ y( goal ) }" stroke="var(--nw-muted)" stroke-dasharray="5 5"/><text x="${ w - r }" y="${ y( goal ) - 6 }" text-anchor="end" font-size="11.5" fill="var(--nw-muted)" font-family="var(--nw-font-head)">${ esc( sprintf( __( 'Goal %s kg', 'mizan' ), goal ) ) }</text>`;
+	}
+	const ap = pts.map( ( p, i ) => `${ x( parse( p.date ).getTime() ) },${ y( avg[ i ] ) }` ).join( ' ' );
+	s += `<polygon points="${ x( t0 ) },${ h - b } ${ ap } ${ x( parse( pts[ pts.length - 1 ].date ).getTime() ) },${ h - b }" fill="url(#mzg)"/>`;
+	pts.forEach( ( p ) => {
+		s += `<circle cx="${ x( parse( p.date ).getTime() ) }" cy="${ y( p.kg ) }" r="2.5" fill="var(--nw-c-blue)" opacity=".45"/>`;
+	} );
+	s += `<polyline points="${ ap }" fill="none" stroke="var(--nw-c-blue)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+	const ticks = 5;
+	for ( let i = 0; i < ticks; i++ ) {
+		const ms = t0 + ( ( t1 - t0 ) * i ) / ( ticks - 1 );
+		s += `<text x="${ x( ms ) }" y="${ h - 6 }" text-anchor="${ i === 0 ? 'start' : i === ticks - 1 ? 'end' : 'middle' }" font-size="12" fill="var(--nw-faint)" font-family="var(--nw-font-head)">${ esc( new Date( ms ).toLocaleDateString( undefined, { day: 'numeric', month: 'short' } ) ) }</text>`;
+	}
+	box.innerHTML = `<svg viewBox="0 0 ${ w } ${ h }" role="img" aria-label="${ esc( __( 'Weight over time with the weekly average', 'mizan' ) ) }">${ s }</svg>`;
+}
+
+export function logWeight( id ) {
+	const w = id ? item( id ) : { date: todayISO(), kg: '' };
+	openForm( {
+		title: id ? __( 'Edit weight', 'mizan' ) : __( 'Log weight', 'mizan' ),
+		fields: [
+			{ name: 'kg', label: __( 'Weight (kg)', 'mizan' ), type: 'number', step: '0.1', half: true, required: true, autofocus: true },
+			{ name: 'date', label: __( 'Date', 'mizan' ), type: 'date', half: true, required: true },
+		],
+		values: w,
+		extra: `<p class="mz-hint">${ esc( __( 'Same time every morning, after the toilet, before breakfast. The chart follows your weekly average, not one day.', 'mizan' ) ) }</p>`,
+		save: ( v ) => ( v.kg > 0 ? saveItem( 'weight', id, v ) : false ),
+		remove: id ? () => deleteItem( id, __( 'Deleted.', 'mizan' ) ) : null,
+	} );
+}
+
+export function editPhoto( month ) {
+	const p = items( 'photo' ).find( ( x ) => x.month === month );
+	openForm( {
+		title: sprintf( __( 'Photo of %s', 'mizan' ), month ),
+		fields: [ { name: 'img', label: __( 'Photo', 'mizan' ), type: 'image', url: p && p.imgUrl } ],
+		values: p || {},
+		save: ( v ) => ( v.img ? saveItem( 'photo', p ? p.id : null, { month, img: v.img } ) : true ),
+		remove: p ? () => deleteItem( p.id ) : null,
+	} );
+}
+
+export function editGoalWeight() {
+	openForm( {
+		title: __( 'Goal weight', 'mizan' ),
+		fields: [ { name: 'goalKg', label: __( 'Goal (kg)', 'mizan' ), type: 'number', step: '0.5' } ],
+		values: { goalKg: setting( 'goalKg' ) || '' },
+		save: ( v ) => saveSettings( { goalKg: v.goalKg } ),
+	} );
+}
+
+/* ================= Meals ================= */
+export const MEAL_CATS = () => [
+	[ 'breakfast', __( 'Breakfast', 'mizan' ), 'mint', 'coffee' ],
+	[ 'lunch', __( 'Lunch', 'mizan' ), 'sky', 'bowl-food' ],
+	[ 'snack', __( 'Snack', 'mizan' ), 'rose', 'cookie' ],
+	[ 'dinner', __( 'Dinner', 'mizan' ), 'grape', 'fork-knife' ],
+];
+const meals = () => items( 'meal' );
+export const totals = ( m ) =>
+	( ( m && m.ingredients ) || [] ).reduce(
+		( a, g ) => ( { kcal: a.kcal + ( Number( g.kcal ) || 0 ), protein: a.protein + ( Number( g.protein ) || 0 ), carbs: a.carbs + ( Number( g.carbs ) || 0 ), fat: a.fat + ( Number( g.fat ) || 0 ), fiber: a.fiber + ( Number( g.fiber ) || 0 ) } ),
+		{ kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
+	);
+const planFor = ( date, slot ) => items( 'plan' ).find( ( p ) => p.date === date && p.slot === slot ) || null;
+const dayTotals = ( date ) =>
+	MEAL_CATS().reduce(
+		( a, [ slot ] ) => {
+			const p = planFor( date, slot );
+			const t = totals( p && item( p.mealId ) );
+			Object.keys( a ).forEach( ( k ) => ( a[ k ] += t[ k ] ) );
+			return a;
+		},
+		{ kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
+	);
+const r0 = ( n ) => Math.round( n );
+
+function vDay() {
+	const date = todayISO();
+	const tt = dayTotals( date );
+	const ring = ( name, v, target, c ) => {
+		const R = 27;
+		const C = 2 * Math.PI * R;
+		const p = target ? Math.min( v / target, 1 ) : 0;
+		return `<div class="mz-ring" style="${ cpair( c ) }"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${ R }" class="mz-rt"/><circle cx="32" cy="32" r="${ R }" class="mz-rp" stroke-dasharray="${ C }" stroke-dashoffset="${ C * ( 1 - p ) }"/></svg><div class="mz-rv"><b>${ r0( v ) }</b><span>/${ r0( target ) }g</span></div><span class="mz-rn">${ esc( name ) }</span></div>`;
+	};
+	const kcal = setting( 'kcal' ) || 2400;
+	const macros = `<div class="nw-panel mz-macros"><h3>${ esc( __( 'Macronutrients', 'mizan' ) ) }<span><button class="nw-btn nw-sm nw-ghost" type="button" data-act="m-targets">${ ic( 'pencil-simple', 14 ) }${ esc( __( 'Targets', 'mizan' ) ) }</button></span></h3><div class="mz-kcal"><b>${ r0( tt.kcal ).toLocaleString() }</b><span>/ ${ kcal.toLocaleString() } kcal</span></div><div class="nw-pbar"><i style="width:${ Math.min( 100, ( 100 * tt.kcal ) / kcal ) }%"></i></div><div class="mz-rings">${ ring(
+		__( 'Protein', 'mizan' ),
+		tt.protein,
+		setting( 'protein' ),
+		'rose'
+	) }${ ring( __( 'Fat', 'mizan' ), tt.fat, setting( 'fat' ), 'gold' ) }${ ring( __( 'Carbs', 'mizan' ), tt.carbs, setting( 'carbs' ), 'sky' ) }${ ring( __( 'Fiber', 'mizan' ), tt.fiber, setting( 'fiber' ), 'peach' ) }</div></div>`;
+	const slots = MEAL_CATS()
+		.map( ( [ k, n, c, i ] ) => {
+			const p = planFor( date, k );
+			const m = p && item( p.mealId );
+			const t = totals( m );
+			return `<div class="mz-slot" style="${ cpair( c ) }"><div class="mz-slab"><span>${ esc( n ) }</span></div><button class="mz-sph" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }" aria-label="${ esc( sprintf( __( 'Pick a %s', 'mizan' ), n.toLowerCase() ) ) }">${ m && m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="">` : ic( i, 26 ) }</button><div class="mz-sinfo"><b>${ esc( m ? m.name : sprintf( __( 'Pick a %s', 'mizan' ), n.toLowerCase() ) ) }</b><span class="mz-srule"></span><span class="mz-smac">${ m ? esc( `${ r0( t.kcal ) } kcal · ${ r0( t.carbs ) } carbs · ${ r0( t.protein ) } protein · ${ r0( t.fat ) } fat` ) : '— kcal · — carbs · — protein · — fat' }</span><button class="nw-btn nw-sm" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }">${ ic( m ? 'swap' : 'plus', 14 ) }${ esc( m ? __( 'Change', 'mizan' ) : __( 'From my meals', 'mizan' ) ) }</button></div></div>`;
+		} )
+		.join( '' );
+	return `<div class="mz-day">${ macros }<section><div class="nw-label">${ esc( __( 'Today’s meals', 'mizan' ) ) }<span class="nw-n nw-tnum">${ esc( `${ r0( tt.kcal ).toLocaleString() } / ${ kcal.toLocaleString() } kcal` ) }</span></div><div class="mz-plan mz-plan2">${ slots }</div></section></div>`;
+}
+
+const weekDates = () => {
+	const s = weekStart();
+	return Array.from( { length: 7 }, ( _, i ) => {
+		const d = new Date( s );
+		d.setDate( s.getDate() + i );
+		return d;
+	} );
+};
+
+function vWeek() {
+	const dates = weekDates();
+	const today = todayISO();
+	const kcal = setting( 'kcal' ) || 2400;
+	const cell = ( d, [ k, n, c ] ) => {
+		const date = iso( d );
+		const p = planFor( date, k );
+		const m = p && item( p.mealId );
+		return `<button class="mz-wcell${ m ? ' mz-filled' : '' }${ date === today ? ' mz-today' : '' }" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }" style="${ cpair( c ) }" aria-label="${ esc( ( m ? m.name : sprintf( __( 'Add %s', 'mizan' ), n.toLowerCase() ) ) + ', ' + fmt( date ) ) }">${ m ? `<b>${ esc( m.name ) }</b><span>${ r0( totals( m ).kcal ) } kcal</span>` : ic( 'plus', 16 ) }</button>`;
+	};
+	return (
+		`<div class="nw-view-head" style="margin:0 0 14px"><div><h2 class="mz-h2">${ esc( __( 'This week’s meals', 'mizan' ) ) }</h2><p>${ esc( fmt( iso( dates[ 0 ] ) ) + ' – ' + fmt( iso( dates[ 6 ] ) ) + '. ' + __( 'Click a cell to place a meal from your library.', 'mizan' ) ) }</p></div><div class="nw-acts">${ btn( 'm-copy', __( 'Copy to next week', 'mizan' ), 'copy' ) }${ btn( 'm-clear', __( 'Clear week', 'mizan' ), '', 'nw-ghost' ) }</div></div>` +
+		`<div class="nw-panel mz-week"><div class="mz-wk-grid"><div></div>${ dates.map( ( d ) => `<div class="mz-wk-day${ iso( d ) === today ? ' mz-today' : '' }"><b>${ esc( d.toLocaleDateString( undefined, { weekday: 'short' } ) ) }</b><span>${ esc( iso( d ) === today ? __( 'Today', 'mizan' ) : fmt( iso( d ) ) ) }</span></div>` ).join( '' ) }` +
+		MEAL_CATS()
+			.map( ( slot ) => `<div class="mz-wk-slot" style="${ cpair( slot[ 2 ] ) }"><span>${ esc( slot[ 1 ] ) }</span></div>${ dates.map( ( d ) => cell( d, slot ) ).join( '' ) }` )
+			.join( '' ) +
+		`<div class="mz-wk-tot">${ esc( __( 'Total', 'mizan' ) ) }</div>${ dates
+			.map( ( d ) => {
+				const t = dayTotals( iso( d ) ).kcal;
+				return `<div class="mz-wk-kcal${ iso( d ) === today ? ' mz-today' : '' }"><b>${ r0( t ).toLocaleString() }</b><span>/ ${ kcal.toLocaleString() } kcal</span><div class="nw-pbar"><i style="width:${ Math.min( 100, ( 100 * t ) / kcal ) }%"></i></div></div>`;
+			} )
+			.join( '' ) }</div></div>`
+	);
+}
+
+function vLibrary() {
+	const cats = [ [ 'all', __( 'All', 'mizan' ), 'slate', 'squares-four' ] ].concat( MEAL_CATS() );
+	const n = ( k ) => ( k === 'all' ? meals().length : meals().filter( ( m ) => m.cat === k ).length );
+	const shown = meals().filter( ( m ) => ui.mealCat === 'all' || m.cat === ui.mealCat );
+	const catOf = ( k ) => MEAL_CATS().find( ( c ) => c[ 0 ] === k ) || MEAL_CATS()[ 0 ];
+	const card = ( m ) => {
+		const t = totals( m );
+		const [ , cn, c, i ] = catOf( m.cat );
+		return `<button class="mz-meal" type="button" data-act="m-edit" data-id="${ m.id }" style="${ cpair( c ) }"><div class="mz-img">${ m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="">` : ic( i, 28 ) }</div><div class="mz-body"><b>${ esc( m.name ) }</b><span>${ esc( `${ r0( t.kcal ) } kcal · ${ r0( t.protein ) } g protein` ) }</span><span class="mz-cicon" title="${ esc( cn ) }">${ ic( i, 18 ) }</span></div></button>`;
+	};
+	const ph = ( [ k, cn, c, i ] ) => `<button class="mz-meal mz-mph" type="button" data-act="m-new" data-v="${ k }" style="${ cpair( c ) }"><div class="mz-img">${ ic( i, 28 ) }</div><div class="mz-body"><b>${ esc( sprintf( __( 'Add a %s', 'mizan' ), cn.toLowerCase() ) ) }</b><span>${ esc( __( 'Photo · ingredients · video link', 'mizan' ) ) }</span><span class="mz-cicon">${ ic( i, 18 ) }</span></div></button>`;
+	const placeholders = MEAL_CATS().filter( ( c ) => ( ui.mealCat === 'all' || c[ 0 ] === ui.mealCat ) && ! n( c[ 0 ] ) );
+	return (
+		`<section class="mz-mlib"><div class="nw-view-head" style="margin:34px 0 16px"><div><h2 class="mz-h2">${ esc( __( 'My meals library', 'mizan' ) ) }</h2><p>${ esc( __( 'Your own meals only. Ingredients in, nutrition calculated, then one click puts a meal in today’s plan.', 'mizan' ) ) }</p></div><div class="nw-acts">${ btn( 'm-new', __( 'Add my meal', 'mizan' ), 'plus', 'nw-primary', ` data-v="${ ui.mealCat === 'all' ? 'breakfast' : ui.mealCat }"` ) }</div></div>` +
+		`<div class="nw-tabs nw-seg mz-cseg" role="tablist"><span class="nw-ind" aria-hidden="true"></span>${ cats
+			.map( ( [ k, l, , i ] ) => `<button class="nw-tab${ ui.mealCat === k ? ' nw-on' : '' }" type="button" role="tab" aria-selected="${ ui.mealCat === k }" data-act="m-cat" data-v="${ k }">${ ui.mealCat === k ? icf( i, 16 ) : ic( i, 16 ) }${ esc( l ) }<span class="mz-cn">${ n( k ) }</span></button>` )
+			.join( '' ) }</div>` +
+		`<div class="mz-meals">${ shown.map( card ).join( '' ) }${ placeholders.map( ph ).join( '' ) }</div></section>`
+	);
+}
+
+export const setMealCat = ( v ) => {
+	ui.mealCat = v;
+};
+
+export function editMeal( id, cat ) {
+	const m = id ? item( id ) : { name: '', cat: cat || 'breakfast', img: 0, video: '', ingredients: [], notes: '' };
+	const ingRow = ( g = {} ) =>
+		`<div class="mz-ing"><input class="nw-input" data-g="name" placeholder="${ esc( __( 'Ingredient', 'mizan' ) ) }" value="${ esc( g.name || '' ) }"><input class="nw-input" data-g="amount" placeholder="100 g" value="${ esc( g.amount || '' ) }">${ [ 'kcal', 'protein', 'carbs', 'fat', 'fiber' ]
+			.map( ( k ) => `<input class="nw-input" data-g="${ k }" type="number" step="any" min="0" placeholder="${ esc( k ) }" value="${ g[ k ] || g[ k ] === 0 ? g[ k ] : '' }" aria-label="${ esc( k ) }">` )
+			.join( '' ) }<button class="nw-iconbtn" type="button" data-ing-del aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 15 ) }</button></div>`;
+	const extra = `<div class="nw-field"><label>${ esc( __( 'Ingredients (values for the amount you eat)', 'mizan' ) ) }</label><div class="mz-ing mz-ing-h"><span>${ esc( __( 'Ingredient', 'mizan' ) ) }</span><span>${ esc( __( 'Amount', 'mizan' ) ) }</span><span>kcal</span><span>P</span><span>C</span><span>F</span><span>Fib</span><span></span></div><div data-ings>${ ( m.ingredients && m.ingredients.length ? m.ingredients : [ {} ] ).map( ingRow ).join( '' ) }</div><button class="nw-btn nw-sm nw-ghost" type="button" data-ing-add>${ ic( 'plus', 14 ) }${ esc( __( 'Add ingredient', 'mizan' ) ) }</button><p class="mz-hint" data-ing-total></p></div>`;
+	const readIngs = ( form ) =>
+		[ ...form.querySelectorAll( '[data-ings] .mz-ing' ) ]
+			.map( ( row ) => {
+				const g = {};
+				row.querySelectorAll( '[data-g]' ).forEach( ( el ) => ( g[ el.dataset.g ] = [ 'name', 'amount' ].includes( el.dataset.g ) ? el.value.trim() : Number( el.value ) || 0 ) );
+				return g;
+			} )
+			.filter( ( g ) => g.name );
+	openForm( {
+		title: id ? __( 'Edit meal', 'mizan' ) : __( 'New meal', 'mizan' ),
+		fields: [
+			{ name: 'name', label: __( 'Name', 'mizan' ), required: true, big: true, autofocus: true, placeholder: __( 'Your meal', 'mizan' ) },
+			{ name: 'img', label: __( 'Photo', 'mizan' ), type: 'image', url: m.imgUrl },
+			{ name: 'cat', label: __( 'Category', 'mizan' ), type: 'select', half: true, options: MEAL_CATS().map( ( [ k, l, c ] ) => [ k, l, ` data-color="${ c }"` ] ) },
+			{ name: 'video', label: __( 'Video link', 'mizan' ), type: 'url', half: true, placeholder: 'https://' },
+			{ name: 'notes', label: __( 'How to make it', 'mizan' ), type: 'textarea' },
+		],
+		values: m,
+		extra,
+		save: ( v ) => saveItem( 'meal', id, Object.assign( v, { ingredients: readIngs( document.getElementById( 'nw-dlg-form' ) ) } ) ),
+		remove: id ? () => deleteItem( id, __( 'Deleted.', 'mizan' ) ) : null,
+		wire: ( form ) => {
+			const box = form.querySelector( '[data-ings]' );
+			const sum = () => {
+				const t = totals( { ingredients: readIngs( form ) } );
+				form.querySelector( '[data-ing-total]' ).textContent = `${ __( 'Total', 'mizan' ) }: ${ r0( t.kcal ) } kcal · ${ r0( t.protein ) } g protein · ${ r0( t.carbs ) } g carbs · ${ r0( t.fat ) } g fat · ${ r0( t.fiber ) } g fiber`;
+			};
+			form.querySelector( '[data-ing-add]' ).addEventListener( 'click', () => {
+				box.insertAdjacentHTML( 'beforeend', ingRow() );
+				box.lastElementChild.querySelector( 'input' ).focus();
+			} );
+			box.addEventListener( 'click', ( e ) => {
+				const b = e.target.closest( '[data-ing-del]' );
+				if ( b ) {
+					b.closest( '.mz-ing' ).remove();
+					sum();
+				}
+			} );
+			box.addEventListener( 'input', sum );
+			sum();
+		},
+	} );
+}
+
+export function pickMeal( date, slot ) {
+	const cat = MEAL_CATS().find( ( c ) => c[ 0 ] === slot );
+	const list = meals().filter( ( m ) => m.cat === slot );
+	const current = planFor( date, slot );
+	const rows = list.length
+		? `<label class="nw-qs-field" style="height:38px">${ ic( 'magnifying-glass' ) }<input type="search" data-msearch placeholder="${ esc( __( 'Search…', 'mizan' ) ) }"></label><div class="nw-list mz-picklist">${ list
+			.map( ( m ) => `<button class="nw-row" type="button" data-pick="${ m.id }" data-name="${ esc( m.name.toLowerCase() ) }"><span class="mz-wthumb">${ m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="">` : ic( cat[ 3 ] ) }</span><span class="nw-grow"><b>${ esc( m.name ) }</b><small>${ r0( totals( m ).kcal ) } kcal</small></span>${ current && current.mealId === m.id ? ic( 'check' ) : '' }</button>` )
+			.join( '' ) }</div>`
+		: `<div class="mz-pempty" style="${ cpair( cat[ 2 ] ) }"><span class="mz-pico">${ ic( cat[ 3 ], 26 ) }</span><b>${ esc( sprintf( __( 'No %s meals in your library yet', 'mizan' ), cat[ 1 ].toLowerCase() ) ) }</b><span>${ esc( __( 'Add your own meal once: photo, ingredients and video link. Then it is one click here, every week.', 'mizan' ) ) }</span><button class="nw-btn nw-primary" type="button" data-add-meal>${ ic( 'plus', 15 ) }${ esc( __( 'Add my meal', 'mizan' ) ) }</button></div>`;
+	openDialog(
+		`${ cat[ 1 ] } · ${ fmt( date ) }`,
+		rows + `<div class="nw-dlg-actions"><label class="mz-checkrow"><input type="checkbox" data-every> ${ esc( __( 'Same meal every day this week', 'mizan' ) ) }</label><span class="nw-sp"></span>${ current ? `<button class="nw-btn nw-ghost" type="button" data-unplan>${ esc( __( 'Remove', 'mizan' ) ) }</button>` : '' }<button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Close', 'mizan' ) ) }</button></div>`,
+		async () => true
+	);
+	const form = document.getElementById( 'nw-dlg-form' );
+	const search = form.querySelector( '[data-msearch]' );
+	if ( search ) {
+		search.addEventListener( 'input', () => form.querySelectorAll( '[data-pick]' ).forEach( ( b ) => ( b.hidden = ! b.dataset.name.includes( search.value.toLowerCase() ) ) ) );
+	}
+	form.querySelectorAll( '[data-pick]' ).forEach( ( b ) => b.addEventListener( 'click', async () => {
+		const mealId = Number( b.dataset.pick );
+		const every = form.querySelector( '[data-every]' ).checked;
+		closeDialog();
+		const targets = every ? weekDates().map( iso ) : [ date ];
+		for ( const d of targets ) {
+			const p = planFor( d, slot );
+			await saveItem( 'plan', p ? p.id : null, { date: d, slot, mealId } );
+		}
+	} ) );
+	const add = form.querySelector( '[data-add-meal]' );
+	if ( add ) {
+		add.addEventListener( 'click', () => editMeal( null, slot ) );
+	}
+	const un = form.querySelector( '[data-unplan]' );
+	if ( un ) {
+		un.addEventListener( 'click', () => {
+			closeDialog();
+			deleteItem( current.id );
+		} );
+	}
+}
+
+export async function copyWeek() {
+	const dates = weekDates().map( iso );
+	let n = 0;
+	for ( const d of dates ) {
+		for ( const [ slot ] of MEAL_CATS() ) {
+			const p = planFor( d, slot );
+			if ( p ) {
+				const nd = new Date( parse( d ) );
+				nd.setDate( nd.getDate() + 7 );
+				const target = planFor( iso( nd ), slot );
+				await saveItem( 'plan', target ? target.id : null, { date: iso( nd ), slot, mealId: p.mealId } );
+				n++;
+			}
+		}
+	}
+	toast( n ? __( 'Copied to next week.', 'mizan' ) : __( 'This week has no meals to copy.', 'mizan' ) );
+}
+
+export async function clearWeek() {
+	const dates = weekDates().map( iso );
+	for ( const p of items( 'plan' ).filter( ( x ) => dates.includes( x.date ) ) ) {
+		await deleteItem( p.id );
+	}
+}
+
+export function editTargets() {
+	openForm( {
+		title: __( 'Daily targets', 'mizan' ),
+		fields: [
+			{ name: 'kcal', label: __( 'Calories (kcal)', 'mizan' ), type: 'number', step: 10, half: true },
+			{ name: 'protein', label: __( 'Protein (g)', 'mizan' ), type: 'number', step: 1, half: true },
+			{ name: 'carbs', label: __( 'Carbs (g)', 'mizan' ), type: 'number', step: 1, half: true },
+			{ name: 'fat', label: __( 'Fat (g)', 'mizan' ), type: 'number', step: 1, half: true },
+			{ name: 'fiber', label: __( 'Fiber (g)', 'mizan' ), type: 'number', step: 1, half: true },
+		],
+		values: { kcal: setting( 'kcal' ), protein: setting( 'protein' ), carbs: setting( 'carbs' ), fat: setting( 'fat' ), fiber: setting( 'fiber' ) },
+		save: ( v ) => saveSettings( v ),
+	} );
+}
+
+/** Today: how many sessions this week (used by Today and Review). */
+export const weekSessions = () => thisWeekSessions().length;
+export { weekStart, sessions, weights };
+export const lastDayStart = () => dayStart( Date.now() );

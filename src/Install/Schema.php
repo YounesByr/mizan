@@ -26,7 +26,7 @@ final class Schema {
 	/**
 	 * Bump when a statement changes; Installer runs dbDelta again.
 	 */
-	public const VERSION = 1;
+	public const VERSION = 2;
 
 	/**
 	 * Statements for every table.
@@ -56,6 +56,16 @@ PRIMARY KEY  (id),
 KEY status_order (status,sort_order),
 KEY area (area),
 KEY due_date (due_date)
+) $c;",
+			"CREATE TABLE {$t( 'items' )} (
+id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+type varchar(20) NOT NULL DEFAULT '',
+data longtext NOT NULL,
+sort_order bigint(20) NOT NULL DEFAULT 0,
+created_at datetime NOT NULL,
+updated_at datetime NOT NULL,
+PRIMARY KEY  (id),
+KEY type_order (type,sort_order)
 ) $c;",
 		);
 	}
