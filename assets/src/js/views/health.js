@@ -26,7 +26,7 @@ const btn = ( act, label, icon, cls = '', data = '' ) => `<button class="nw-btn$
 const exName = ( id ) => ( item( id ) || { name: __( 'Deleted exercise', 'mizan' ) } ).name;
 
 export function viewHealth() {
-	const tabs = seg( 'h-tab', [ [ 'workout', __( 'Workout', 'mizan' ), 'barbell' ], [ 'body', __( 'Body', 'mizan' ), 'heartbeat' ], [ 'meals', __( 'Meals', 'mizan' ), 'fork-knife' ] ], ui.tab );
+	const tabs = seg( 'h-tab', [ [ 'workout', __( 'Workout', 'mizan' ), 'barbell' ], [ 'body', __( 'Body', 'mizan' ), 'heartbeat' ], [ 'meals', __( 'Meals', 'mizan' ), 'fork-knife' ] ], ui.tab, 'mz-htabs' );
 	let body;
 	if ( ui.tab === 'body' ) {
 		body = tabs + vBody();

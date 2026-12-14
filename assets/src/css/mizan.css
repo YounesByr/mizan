@@ -207,6 +207,8 @@ a.mz-inbox-nudge:hover { border-color: var(--nw-line-strong); }
 
 /* Week meal planner: 4 slots x 7 days, cells tinted by slot */
 .mz-mseg { margin: 0 0 22px 10px; }
+/* Body has no second switch after the tabs, so it takes the same 22px itself. */
+.mz-htabs + .nw-focus { margin-top: 22px; }
 .mz-week { padding: 14px; overflow-x: auto; }
 .mz-wk-grid { display: grid; grid-template-columns: 40px repeat(7, minmax(108px, 1fr)); gap: 8px; min-width: 860px; }
 .mz-wk-day { display: grid; justify-items: center; gap: 3px; padding: 6px 0 4px; border-radius: 9px; }

@@ -9,7 +9,7 @@ import { items, item, todayISO, parse, fmt, col, cpair } from './model.js';
 import { saveItem, deleteItem, moveItem } from './actions.js';
 import { openForm } from './form.js';
 
-export const ui = { wishView: 'grid', wishCat: 'all', wishTab: 'want' };
+export const ui = { wishView: 'list', wishCat: 'all', wishTab: 'want' };
 
 export const WISH_CATS = () => [
 	[ 'setup', __( 'Setup', 'mizan' ), 'monitor', 'blue' ],
