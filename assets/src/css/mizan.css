@@ -413,3 +413,8 @@ button.mz-photo img ~ b { position: relative; z-index: 1; color: #fff; text-shad
 /* Width goes on the <dialog>, not the form inside it: a form wider than its
    dialog scrolls sideways and loses its padding and actions. */
 dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
+
+/* App mark (owner, 2026-12-14): the scales logo as a mask, so it follows the
+   theme: a dark tile with a light mark in light mode, the reverse in dark. */
+.nw-mark.mz-mark { background-color: var(--nw-fg); }
+.mz-mark i { display: block; width: 22px; height: 22px; background-color: var(--nw-bg); -webkit-mask: url('../img/mark.png') center / contain no-repeat; mask: url('../img/mark.png') center / contain no-repeat; }
