@@ -550,8 +550,8 @@ export function editGoalWeight() {
 
 /* ================= Meals ================= */
 export const MEAL_CATS = () => [
-	[ 'breakfast', __( 'Breakfast', 'mizan' ), 'mint', 'coffee' ],
-	[ 'lunch', __( 'Lunch', 'mizan' ), 'sky', 'bowl-food' ],
+	[ 'breakfast', __( 'Breakfast', 'mizan' ), 'gold', 'coffee' ],
+	[ 'lunch', __( 'Lunch', 'mizan' ), 'emerald', 'bowl-food' ],
 	[ 'snack', __( 'Snack', 'mizan' ), 'rose', 'cookie' ],
 	[ 'dinner', __( 'Dinner', 'mizan' ), 'grape', 'fork-knife' ],
 ];
