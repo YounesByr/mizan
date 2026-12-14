@@ -618,7 +618,7 @@ function vWeek() {
 		const date = iso( d );
 		const p = planFor( date, k );
 		const m = p && item( p.mealId );
-		return `<button class="mz-wcell${ m ? ' mz-filled' : '' }${ date === today ? ' mz-today' : '' }" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }" style="${ cpair( c ) }" aria-label="${ esc( ( m ? m.name : sprintf( __( 'Add %s', 'mizan' ), n.toLowerCase() ) ) + ', ' + fmt( date ) ) }">${ m ? `<span class="mz-wcimg">${ m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="" loading="lazy">` : ic( icon, 20 ) }</span><b>${ esc( m.name ) }</b><span>${ r0( totals( m ).kcal ) } kcal</span>` : ic( 'plus', 16 ) }</button>`;
+		return `<button class="mz-wcell${ m ? ' mz-filled' : '' }${ date === today ? ' mz-today' : '' }" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }" style="${ cpair( c ) }"${ m ? ` title="${ esc( m.name ) }"` : '' } aria-label="${ esc( ( m ? m.name : sprintf( __( 'Add %s', 'mizan' ), n.toLowerCase() ) ) + ', ' + fmt( date ) ) }">${ m ? `<span class="mz-wcimg">${ m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="" loading="lazy">` : ic( icon, 20 ) }</span><span>${ r0( totals( m ).kcal ) } kcal</span>` : ic( 'plus', 16 ) }</button>`;
 	};
 	return (
 		`<div class="nw-view-head" style="margin:0 0 14px"><div><h2 class="mz-h2">${ esc( __( 'This week’s meals', 'mizan' ) ) }</h2><p>${ esc( fmt( iso( dates[ 0 ] ) ) + ' – ' + fmt( iso( dates[ 6 ] ) ) + '. ' + __( 'Click a cell to place a meal from your library.', 'mizan' ) ) }</p></div><div class="nw-acts">${ btn( 'm-copy', __( 'Copy to next week', 'mizan' ), 'copy' ) }${ btn( 'm-clear', __( 'Clear week', 'mizan' ), '', 'nw-ghost' ) }</div></div>` +

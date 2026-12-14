@@ -427,7 +427,7 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 .mz-mlib .mz-meal .mz-img { aspect-ratio: 3 / 4; }
 
 /* Week plan: a filled cell shows the meal's photo above its name. */
-.mz-wcell.mz-filled { place-content: start stretch; justify-items: stretch; padding: 6px 6px 8px; gap: 6px; }
+.mz-wcell.mz-filled { place-content: center stretch; justify-items: stretch; padding: 6px 6px 8px; gap: 6px; }
+/* The name lives in the tooltip and the aria-label; the cell shows photo + kcal. */
 .mz-wcimg { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--nw-c) 14%, var(--nw-field)); color: var(--nw-ci); }
 .mz-wcimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.mz-wcell.mz-filled b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 0 2px; }
