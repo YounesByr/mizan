@@ -444,11 +444,14 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 
 /* Library cards wear their category's light tint, like the "Add a …" cards
    (owner, 2026-12-14). Solid border keeps them apart from the placeholders. */
-.mz-mlib button.mz-meal { background: color-mix(in srgb, var(--nw-c) 16%, var(--nw-surface)); border-color: color-mix(in srgb, var(--nw-c) 45%, transparent); }
-.mz-mlib button.mz-meal:hover { border-color: var(--nw-c); }
+.mz-mlib button.mz-meal { background: color-mix(in srgb, var(--nw-c) 16%, var(--nw-surface)); border-color: transparent; }
+.mz-mlib button.mz-meal:hover { border-color: transparent; }
 .mz-mlib .mz-meal:not(.mz-mph) .mz-img { background: color-mix(in srgb, var(--nw-c) 24%, var(--nw-surface)); color: var(--nw-ci); }
 .mz-mlib .mz-meal .mz-cicon { color: var(--nw-ci); }
 :root[data-theme="dark"] .mz-mlib .mz-meal .mz-cicon { color: color-mix(in srgb, var(--nw-c) 60%, #fff); }
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme="light"]) .mz-mlib .mz-meal .mz-cicon { color: color-mix(in srgb, var(--nw-c) 60%, #fff); }
 }
+
+/* No border on library cards, placeholders included (owner, 2026-12-14). */
+.mz-mlib .mz-meal.mz-mph, .mz-mlib .mz-meal.mz-mph:hover { border-color: transparent; border-style: solid; }
