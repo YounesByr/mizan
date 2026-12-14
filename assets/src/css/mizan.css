@@ -418,3 +418,16 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
    theme: a dark tile with a light mark in light mode, the reverse in dark. */
 .nw-mark.mz-mark { background-color: var(--nw-fg); }
 .mz-mark i { display: block; width: 22px; height: 22px; background-color: var(--nw-bg); -webkit-mask: url('../img/mark.png') center / contain no-repeat; mask: url('../img/mark.png') center / contain no-repeat; }
+
+/* Progress bars: NovaWork sets --nw-c on a parent; Mizan's meal bars have
+   none, so without a fallback the fill was transparent (owner, 2026-12-14). */
+.nw-pbar i { background: var(--nw-c, var(--nw-accent)); }
+
+/* Meals library photos are portrait 3:4 (owner, 2026-12-14). */
+.mz-mlib .mz-meal .mz-img { aspect-ratio: 3 / 4; }
+
+/* Week plan: a filled cell shows the meal's photo above its name. */
+.mz-wcell.mz-filled { place-content: start stretch; justify-items: stretch; padding: 6px 6px 8px; gap: 6px; }
+.mz-wcimg { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--nw-c) 14%, var(--nw-field)); color: var(--nw-ci); }
+.mz-wcimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mz-wcell.mz-filled b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 0 2px; }
