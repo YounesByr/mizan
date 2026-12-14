@@ -19,6 +19,10 @@ defined( 'ABSPATH' ) || exit;
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title><?php esc_html_e( 'Mizan', 'mizan' ); ?></title>
+<?php $mizan_fav = MIZAN_URL . 'assets/favicon/'; ?>
+<link rel="icon" href="<?php echo esc_url( $mizan_fav . 'favicon.svg?v=' . MIZAN_VERSION ); ?>" type="image/svg+xml">
+<link rel="icon" href="<?php echo esc_url( $mizan_fav . 'favicon-32.png?v=' . MIZAN_VERSION ); ?>" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="<?php echo esc_url( $mizan_fav . 'apple-touch-icon.png?v=' . MIZAN_VERSION ); ?>">
 <?php Assets::head(); ?>
 </head>
 <body class="nw-body" x-data="mzApp" x-cloak>
