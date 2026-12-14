@@ -433,3 +433,11 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 .mz-wcimg { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--nw-c) 14%, var(--nw-field)); color: var(--nw-ci); }
 .mz-wcimg img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
 .mz-wcell.mz-filled .mz-wckcal { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; background: linear-gradient(to top, rgb(0 0 0 / .62), rgb(0 0 0 / 0)); color: #fff; font: 600 11.5px/1.2 var(--nw-font-head); text-align: center; }
+
+/* Dark mode: the meal-slot labels (Breakfast, Lunch, Snack, Dinner) use the
+   dark ink of their colour, which sinks into a dark surface. Lift them toward
+   white so each stays readable in its own hue (owner, 2026-12-14). */
+:root[data-theme="dark"] :is(.mz-wk-slot, .mz-slab) span { color: color-mix(in srgb, var(--nw-c) 60%, #fff); }
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) :is(.mz-wk-slot, .mz-slab) span { color: color-mix(in srgb, var(--nw-c) 60%, #fff); }
+}
