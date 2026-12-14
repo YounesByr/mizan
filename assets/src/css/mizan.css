@@ -134,6 +134,8 @@ a.mz-inbox-nudge:hover { border-color: var(--nw-line-strong); }
 .mz-wlist .nw-grow small { font-size: 12px; color: var(--nw-muted); }
 .mz-wlist .mz-amt { min-width: 130px; text-align: right; }
 .mz-wthumb { width: 44px; height: 44px; border-radius: 9px; overflow: hidden; background: #fff; border: 1px solid var(--nw-line); flex: none; display: grid; place-items: center; color: var(--nw-faint); }
+/* White suits product photos; an empty slot follows the theme. */
+.mz-wthumb:not(:has(img)) { background: var(--nw-field); }
 .mz-wthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mz-wthumb.mz-lg { width: 72px; height: 72px; border-radius: 10px; }
 .mz-wphoto { display: flex; align-items: center; gap: 14px; }
@@ -325,6 +327,7 @@ input.mz-cell::placeholder { color: var(--nw-faint); }
 .mz-whead { display: flex; justify-content: space-between; align-items: flex-start; }
 .mz-whead small { font: 600 12.5px/1 var(--nw-font-head); color: var(--nw-muted); }
 .mz-whead b { display: block; font: 700 44px/1.05 var(--nw-font-head); letter-spacing: -.03em; color: var(--nw-c-blue); margin: 6px 0 4px; }
+.mz-whead b.mz-none { color: var(--nw-faint); }
 .mz-wchg { font: 600 13px/1 var(--nw-font-head); }
 .mz-wchg i { font-style: normal; color: var(--nw-c-blue); display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; }
 .mz-log { height: 40px; padding: 0 22px; border-radius: 20px; }
@@ -405,4 +408,6 @@ button.mz-photo img ~ b { position: relative; z-index: 1; color: #fff; text-shad
 .mz-ing { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) repeat(5, 56px) 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .mz-ing .nw-input { height: 32px; padding: 0 8px; font-size: 13px; }
 .mz-ing-h { font: 700 11px/1 var(--nw-font-head); letter-spacing: .06em; text-transform: uppercase; color: var(--nw-faint); }
-.nw-dlg:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
+/* Width goes on the <dialog>, not the form inside it: a form wider than its
+   dialog scrolls sideways and loses its padding and actions. */
+dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
