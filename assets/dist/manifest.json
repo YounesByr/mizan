@@ -1,18 +1,18 @@
 {
   "img/mark.png": {
-    "file": "assets/mark-Dsbyw1PS.png",
+    "file": "assets/mark-HoViwGZf.png",
     "src": "img/mark.png"
   },
   "js/app.js": {
-    "file": "assets/app-tQ6Byd06.js",
+    "file": "assets/app-Om5-meP7.js",
     "name": "app",
     "src": "js/app.js",
     "isEntry": true,
     "css": [
-      "assets/app-sPzZOlyR.css"
+      "assets/app-DIza09Jx.css"
     ],
     "assets": [
-      "assets/mark-Dsbyw1PS.png"
+      "assets/mark-HoViwGZf.png"
     ]
   }
 }
