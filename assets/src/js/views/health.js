@@ -31,7 +31,7 @@ export function viewHealth() {
 	if ( ui.tab === 'body' ) {
 		body = tabs + vBody();
 	} else if ( ui.tab === 'meals' ) {
-		body = tabs + seg( 'm-view', [ [ 'day', __( 'Today', 'mizan' ), 'sun' ], [ 'week', __( 'Week', 'mizan' ), 'calendar-blank' ] ], ui.meal, 'mz-mseg' ) + ( ui.meal === 'week' ? vWeek() : vDay() ) + vLibrary();
+		body = tabs + seg( 'm-view', [ [ 'day', __( 'Today', 'mizan' ), 'sun' ], [ 'week', __( 'Week', 'mizan' ), 'calendar-blank' ] ], ui.meal, 'mz-mseg' ) + ( ui.meal === 'week' ? vWeek() : vDay() ) + vGroceries() + vLibrary();
 	} else {
 		body = tabs + seg( 'wk-view', [ [ 'session', __( 'Session', 'mizan' ), 'play' ], [ 'program', __( 'Program', 'mizan' ), 'list-checks' ] ], ui.wk, 'mz-mseg' ) + ( ui.wk === 'program' ? vProgram() : vSession() );
 	}
@@ -797,3 +797,50 @@ export function editTargets() {
 export const weekSessions = () => thisWeekSessions().length;
 export { weekStart, sessions, weights };
 export const lastDayStart = () => dayStart( Date.now() );
+
+/* ================= Groceries (owner, 2026-12-18) =================
+ * A shopping list: type and press Enter, tick what is in the basket, clear the
+ * ticked ones. "Log spend" opens an expense with the category Food, which is
+ * what Money → Recurring → Food adds up. */
+const groceries = () => items( 'grocery' ).slice().sort( ( a, b ) => Number( a.done ) - Number( b.done ) );
+
+function vGroceries() {
+	const list = groceries();
+	const left = list.filter( ( g ) => ! g.done ).length;
+	const ticked = list.length - left;
+	const row = ( g ) => `<div class="mz-gro${ g.done ? ' mz-done' : '' }"><button class="nw-check${ g.done ? ' nw-on' : '' }" type="button" data-act="g-tick" data-id="${ g.id }" aria-pressed="${ g.done ? 'true' : 'false' }" aria-label="${ esc( g.name ) }">${ ic( 'check' ) }</button><button class="mz-rowbtn mz-gname" type="button" data-act="g-edit" data-id="${ g.id }"><b>${ esc( g.name ) }</b>${ g.qty ? `<small>${ esc( g.qty ) }</small>` : '' }</button><button class="nw-iconbtn" type="button" data-act="g-del" data-id="${ g.id }" aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 14 ) }</button></div>`;
+	return `<section class="mz-groceries"><div class="nw-view-head" style="margin:34px 0 16px"><div><h2 class="mz-h2">${ esc( __( 'Groceries', 'mizan' ) ) }</h2><p>${ esc( list.length ? sprintf( __( '%1$d to buy · %2$d in the basket', 'mizan' ), left, ticked ) : __( 'What to buy for your meals. Type and press Enter.', 'mizan' ) ) }</p></div><div class="nw-acts">${ ticked ? `<button class="nw-btn nw-ghost" type="button" data-act="g-clear">${ ic( 'trash', 15 ) }${ esc( __( 'Clear ticked', 'mizan' ) ) }</button>` : '' }<button class="nw-btn" type="button" data-act="g-spend">${ ic( 'receipt', 15 ) }${ esc( __( 'Log spend', 'mizan' ) ) }</button></div></div>` +
+		`<div class="nw-panel"><form class="mz-gadd" data-grocery><label class="nw-qs-field">${ ic( 'plus' ) }<input type="text" name="name" maxlength="120" autocomplete="off" placeholder="${ esc( __( 'Add an item, e.g. Eggs × 30', 'mizan' ) ) }" aria-label="${ esc( __( 'Add a grocery item', 'mizan' ) ) }" required></label></form>` +
+		( list.length ? `<div class="mz-glist">${ list.map( row ).join( '' ) }</div>` : '' ) + `</div></section>`;
+}
+
+/** "Eggs × 30" or "Eggs x 30" becomes name Eggs, quantity 30. */
+export function addGrocery( text ) {
+	const m = text.match( /^(.*?)\s*[×x]\s*(.+)$/i );
+	return saveItem( 'grocery', null, m && m[ 1 ] ? { name: m[ 1 ].trim(), qty: m[ 2 ].trim(), done: false } : { name: text, qty: '', done: false } );
+}
+export const tickGrocery = ( id ) => {
+	const g = item( id );
+	return g && saveItem( 'grocery', id, { done: ! g.done } );
+};
+export const removeGrocery = ( id ) => deleteItem( id );
+export async function clearTicked() {
+	const done = groceries().filter( ( g ) => g.done );
+	for ( const g of done ) {
+		await deleteItem( g.id );
+	}
+	toast( sprintf( __( 'Cleared %d.', 'mizan' ), done.length ) );
+}
+export function editGrocery( id ) {
+	const g = item( id );
+	openForm( {
+		title: __( 'Edit item', 'mizan' ),
+		fields: [
+			{ name: 'name', label: __( 'Item', 'mizan' ), required: true, half: true },
+			{ name: 'qty', label: __( 'Quantity', 'mizan' ), half: true, placeholder: __( '1 kg, 30, 2 packs…', 'mizan' ) },
+		],
+		values: g,
+		save: ( v ) => saveItem( 'grocery', id, v ),
+		remove: () => deleteItem( id, __( 'Deleted.', 'mizan' ) ),
+	} );
+}

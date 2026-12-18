@@ -484,3 +484,18 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 @media (max-width: 640px) { .mz-rc .nw-due { display: none; } .mz-rcamt { min-width: 0; } }
 
 .mz-rcic img { width: 24px; height: 24px; object-fit: contain; display: block; }
+
+/* Health · Meals · Groceries (owner, 2026-12-18). */
+.mz-gadd .nw-qs-field { width: 100%; }
+.mz-glist { display: grid; margin-top: 10px; }
+.mz-gro { display: flex; align-items: center; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--nw-line); }
+.mz-gro:last-child { border-bottom: 0; }
+.mz-gname { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 9px 0; }
+.mz-gname b { font: 500 14px/1.3 var(--nw-font-body, inherit); }
+.mz-gname small { font-size: 12.5px; color: var(--nw-muted); }
+.mz-gro .nw-iconbtn { opacity: 0; transition: opacity .15s; }
+.mz-gro:hover .nw-iconbtn, .mz-gro .nw-iconbtn:focus-visible { opacity: 1; }
+.mz-gro .nw-check.nw-on { background: var(--nw-done); border-color: var(--nw-done); color: #fff; }
+.mz-gro .nw-check.nw-on .nw-ic { opacity: 1; }
+.mz-gro.mz-done .mz-gname b { text-decoration: line-through; color: var(--nw-faint); }
+.mz-rcamt small { display: block; margin-top: 4px; font: 400 11.5px/1 var(--nw-font-body, inherit); color: var(--nw-muted); }

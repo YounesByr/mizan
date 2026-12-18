@@ -30,7 +30,7 @@ function control( f, v ) {
 		default: {
 			const type = { number: 'number', date: 'date', month: 'month', url: 'url' }[ f.type ] || 'text';
 			const step = f.type === 'number' ? ` step="${ f.step || 'any' }" min="0" inputmode="decimal"` : '';
-			return `<input class="nw-input${ f.big ? ' nw-big' : '' }" type="${ type }" id="${ id }" name="${ f.name }" value="${ esc( v ?? '' ) }"${ step }${ ph }${ req }${ f.autofocus ? ' autofocus' : '' } maxlength="200">`;
+			return `<input class="nw-input${ f.big ? ' nw-big' : '' }" type="${ type }" id="${ id }" name="${ f.name }" value="${ esc( v ?? '' ) }"${ step }${ ph }${ req }${ f.autofocus ? ' autofocus' : '' }${ f.list ? ` list="${ id }-list"` : '' } maxlength="200">${ f.list ? `<datalist id="${ id }-list">${ f.list.map( ( o ) => `<option value="${ esc( o ) }"></option>` ).join( '' ) }</datalist>` : '' }`;
 		}
 	}
 }

@@ -94,6 +94,11 @@ final class ItemTypes {
 			'cat'    => 'enum:subscription|bills|sport|food|transport|insurance|other',
 			'img'    => 'media',
 		),
+		'grocery'  => array(
+			'name' => 'line',
+			'qty'  => 'line',
+			'done' => 'bool',
+		),
 		'wish'     => array(
 			'name'       => 'line',
 			'cat'        => 'enum:setup|clothes|shoes|sport|kitchen|accessories|care|home|transport|other',

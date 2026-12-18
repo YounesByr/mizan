@@ -234,6 +234,16 @@ function onMore( act, el, id, v ) {
 		'm-cat': () => re( () => H.setMealCat( v ) ),
 		'm-copy': () => H.copyWeek(),
 		'm-clear': () => H.clearWeek(),
+		'g-tick': () => H.tickGrocery( id ),
+		'g-edit': () => H.editGrocery( id ),
+		'g-del': () => H.removeGrocery( id ),
+		'g-clear': () => H.clearTicked(),
+		'g-spend': () => {
+			M.editTx( null, 'out' );
+			const f = document.getElementById( 'nw-dlg-form' );
+			f.querySelector( '[name="label"]' ).value = __( 'Groceries', 'mizan' );
+			f.querySelector( '[name="cat"]' ).value = __( 'Food', 'mizan' );
+		},
 		'm-targets': () => H.editTargets(),
 		// Money
 		'tx-new': () => M.editTx( null, v ),
@@ -288,6 +298,22 @@ function tick() {
 }
 
 function onSubmit( e ) {
+	const gro = e.target.closest( '[data-grocery]' );
+	if ( gro ) {
+		e.preventDefault();
+		const input = gro.querySelector( 'input[name="name"]' );
+		const text = input.value.trim();
+		input.value = '';
+		if ( text ) {
+			H.addGrocery( text ).then( () => {
+				const again = main.querySelector( '[data-grocery] input[name="name"]' );
+				if ( again ) {
+					again.focus();
+				}
+			} );
+		}
+		return;
+	}
 	const form = e.target.closest( '[data-capture]' );
 	if ( ! form ) {
 		return;

@@ -32,6 +32,8 @@ const catIcon = ( k ) => {
 	return `<span class="mz-cicon" style="${ cpair( c ) }" role="img" aria-label="${ esc( n ) }" title="${ esc( n ) }">${ ic( i, 18 ) }</span>`;
 };
 
+/** Suggested expense categories. "Food" is what the Recurring food line adds up. */
+export const EXPENSE_CATS = () => [ __( 'Food', 'mizan' ), __( 'Transport', 'mizan' ), __( 'Sport', 'mizan' ), __( 'Bills', 'mizan' ), __( 'Subscription', 'mizan' ), __( 'Care', 'mizan' ), __( 'Clothes', 'mizan' ), __( 'Debt', 'mizan' ), __( 'Other', 'mizan' ) ];
 const txs = () => items( 'tx' ).sort( ( a, b ) => ( a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id ) );
 const debts = () => items( 'debt' );
 const paidOn = ( debtId ) => txs().filter( ( t ) => t.dir === 'out' && t.debtId === debtId ).reduce( ( a, t ) => a + t.amount, 0 );
@@ -244,7 +246,7 @@ export function editTx( id, dir ) {
 			{ name: 'amount', label: __( 'Amount (MAD)', 'mizan' ), type: 'number', step: 1, half: true, required: true, autofocus: true },
 			{ name: 'date', label: __( 'Date', 'mizan' ), type: 'date', half: true, required: true },
 			{ name: 'label', label: __( 'What', 'mizan' ), half: true, placeholder: t.dir === 'in' ? __( 'Delivery · today', 'mizan' ) : __( 'Groceries', 'mizan' ) },
-			{ name: 'cat', label: __( 'Category', 'mizan' ), half: true, placeholder: t.dir === 'in' ? __( 'Delivery', 'mizan' ) : __( 'Food, transport, gym…', 'mizan' ) },
+			{ name: 'cat', label: __( 'Category', 'mizan' ), half: true, placeholder: t.dir === 'in' ? __( 'Delivery', 'mizan' ) : __( 'Food, transport, gym…', 'mizan' ), list: t.dir === 'in' ? [ __( 'Delivery', 'mizan' ) ] : EXPENSE_CATS() },
 			{ name: 'dir', label: __( 'Kind', 'mizan' ), type: 'select', half: true, options: [ [ 'out', __( 'Expense', 'mizan' ) ], [ 'in', __( 'Income', 'mizan' ) ] ] },
 			{ name: 'debtId', label: __( 'Pays a debt', 'mizan' ), type: 'select', half: true, options: debtOpts },
 		],
@@ -302,7 +304,16 @@ const recurCat = ( k ) => RECUR_CATS().find( ( c ) => c[ 0 ] === k ) || RECUR_CA
 const ended = ( r ) => !! r.ends && r.ends < todayISO();
 export const recurs = () => items( 'recur' );
 /** Monthly equivalent of one item; ended items and items without an amount count 0. */
-export const perMonth = ( r ) => ( ended( r ) || ! r.amount ? 0 : r.amount / ( EVERY()[ r.every ] || EVERY().month )[ 0 ] );
+/** Food with no fixed amount: what was actually spent on food in the last 30 days. */
+const FOOD_WORDS = [ 'food', 'groceries', 'grocery', 'أكل', 'اكل' ];
+export const foodSpent30 = () => {
+	const from = new Date();
+	from.setDate( from.getDate() - 30 );
+	const since = iso( from );
+	return txs().filter( ( t ) => t.dir === 'out' && t.date > since && FOOD_WORDS.includes( String( t.cat || '' ).trim().toLowerCase() ) ).reduce( ( a, t ) => a + t.amount, 0 );
+};
+const tracked = ( r ) => ! r.amount && r.cat === 'food';
+export const perMonth = ( r ) => ( ended( r ) ? 0 : tracked( r ) ? foodSpent30() : ! r.amount ? 0 : r.amount / ( EVERY()[ r.every ] || EVERY().month )[ 0 ] );
 export const recurMonthly = () => recurs().reduce( ( a, r ) => a + perMonth( r ), 0 );
 const nextDue = ( due, every ) => {
 	const d = parse( due ) || new Date();
@@ -330,7 +341,7 @@ function recurSection() {
 	const row = ( r ) => {
 		const [ , cn, , cc, emoji ] = recurCat( r.cat );
 		const ev = ( EVERY()[ r.every ] || EVERY().month )[ 1 ];
-		const amt = r.amount ? `${ Math.round( r.amount ).toLocaleString() } MAD` : `<span class="mz-noprice">${ esc( __( 'No amount yet', 'mizan' ) ) }</span>`;
+		const amt = r.amount ? `${ Math.round( r.amount ).toLocaleString() } MAD` : tracked( r ) ? `≈ ${ MAD( foodSpent30() ) }<small>${ esc( __( 'spent, last 30 days', 'mizan' ) ) }</small>` : `<span class="mz-noprice">${ esc( __( 'No amount yet', 'mizan' ) ) }</span>`;
 		const pay = ! ended( r ) && r.amount && r.due ? `<button class="nw-btn nw-sm" type="button" data-act="rc-pay" data-id="${ r.id }">${ ic( 'check', 14 ) }${ esc( __( 'Paid', 'mizan' ) ) }</button>` : '';
 		return `<div class="mz-recur${ ended( r ) ? ' mz-ended' : '' }"><button class="mz-rowbtn mz-rc" type="button" data-act="rc-edit" data-id="${ r.id }"><span class="mz-rcic" style="${ cpair( cc ) }" title="${ esc( cn ) }" role="img" aria-label="${ esc( cn ) }">${ r.imgUrl ? `<img src="${ esc( r.imgUrl ) }" alt="">` : emoji }</span><span class="nw-grow"><b>${ esc( r.name ) }</b><small>${ esc( ev + ' · ' + cn ) }</small></span>${ due( r ) }<span class="mz-rcamt nw-tnum">${ amt }</span></button>${ pay }</div>`;
 	};
