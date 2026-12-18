@@ -56,6 +56,7 @@ function paint( html ) {
 	main.querySelectorAll( '.nw-tabs' ).forEach( ( n ) => placeInd( n, true ) );
 	wireDrag( main );
 	M.wireWishDrag( main );
+	H.wireGroceryDrag( main );
 	H.drawWeight();
 	const area = main.querySelector( '#mz-f-area' );
 	if ( area ) {

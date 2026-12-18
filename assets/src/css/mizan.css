@@ -508,3 +508,8 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 .mz-gacts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .mz-gside h3 span { font-size: 12px; }
 @media (max-width: 960px) { .mz-day2 { grid-template-columns: 1fr; } }
+
+/* Groceries: drag to reorder. */
+.mz-gro .mz-grip { cursor: grab; margin-right: -6px; opacity: .55; }
+.mz-gro:hover .mz-grip { opacity: 1; }
+.mz-gro.nw-dragging { opacity: .45; }

@@ -8,7 +8,7 @@ import { __, sprintf } from '../lib/i18n.js';
 import { esc, clock, dayStart } from '../lib/format.js';
 import { toast } from '../lib/ui.js';
 import { store, items, item, setting, todayISO, iso, parse, fmt, cpair } from './model.js';
-import { saveItem, deleteItem, saveSettings } from './actions.js';
+import { saveItem, deleteItem, saveSettings, moveItem } from './actions.js';
 import { openForm } from './form.js';
 import { openDialog, closeDialog } from './dialog.js';
 
@@ -809,15 +809,59 @@ function vGroceries( side = false ) {
 	const list = groceries();
 	const left = list.filter( ( g ) => ! g.done ).length;
 	const ticked = list.length - left;
-	const row = ( g ) => `<div class="mz-gro${ g.done ? ' mz-done' : '' }"><button class="nw-check${ g.done ? ' nw-on' : '' }" type="button" data-act="gr-tick" data-id="${ g.id }" aria-pressed="${ g.done ? 'true' : 'false' }" aria-label="${ esc( g.name ) }">${ ic( 'check' ) }</button><button class="mz-rowbtn mz-gname" type="button" data-act="gr-edit" data-id="${ g.id }"><b>${ esc( g.name ) }</b>${ g.qty ? `<small>${ esc( g.qty ) }</small>` : '' }</button><button class="nw-iconbtn" type="button" data-act="gr-del" data-id="${ g.id }" aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 14 ) }</button></div>`;
+	const row = ( g ) => `<div class="mz-gro${ g.done ? ' mz-done' : '' }" draggable="true" data-gdrag data-id="${ g.id }"><span class="mz-grip" aria-hidden="true">${ ic( 'dots-six-vertical' ) }</span><button class="nw-check${ g.done ? ' nw-on' : '' }" type="button" data-act="gr-tick" data-id="${ g.id }" aria-pressed="${ g.done ? 'true' : 'false' }" aria-label="${ esc( g.name ) }">${ ic( 'check' ) }</button><button class="mz-rowbtn mz-gname" type="button" data-act="gr-edit" data-id="${ g.id }"><b>${ esc( g.name ) }</b>${ g.qty ? `<small>${ esc( g.qty ) }</small>` : '' }</button><button class="nw-iconbtn" type="button" data-act="gr-del" data-id="${ g.id }" aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 14 ) }</button></div>`;
 	const acts = `${ ticked ? `<button class="nw-btn nw-sm nw-ghost" type="button" data-act="gr-clear">${ ic( 'trash', 14 ) }${ esc( __( 'Clear ticked', 'mizan' ) ) }</button>` : '' }<button class="nw-btn nw-sm" type="button" data-act="gr-spend">${ ic( 'receipt', 14 ) }${ esc( __( 'Log spend', 'mizan' ) ) }</button>`;
 	const form = `<form class="mz-gadd" data-grocery><label class="nw-qs-field">${ ic( 'plus' ) }<input type="text" name="name" maxlength="120" autocomplete="off" placeholder="${ esc( __( 'Add an item, e.g. Eggs × 30', 'mizan' ) ) }" aria-label="${ esc( __( 'Add a grocery item', 'mizan' ) ) }" required></label></form>`;
 	if ( side ) {
-		return `<section class="nw-panel mz-groceries mz-gside"><h3>${ esc( __( 'Groceries', 'mizan' ) ) }<span class="nw-tnum">${ esc( list.length ? sprintf( __( '%1$d to buy · %2$d in basket', 'mizan' ), left, ticked ) : '' ) }</span></h3>${ form }${ list.length ? `<div class="mz-glist">${ list.map( row ).join( '' ) }</div>` : '' }<div class="mz-gacts">${ acts }</div></section>`;
+		return `<section class="nw-panel mz-groceries mz-gside"><h3>${ esc( __( 'Groceries', 'mizan' ) ) }<span class="nw-tnum">${ esc( list.length ? sprintf( __( '%1$d to buy · %2$d in basket', 'mizan' ), left, ticked ) : '' ) }</span></h3>${ form }${ list.length ? `<div class="mz-glist" data-gzone>${ list.map( row ).join( '' ) }</div>` : '' }<div class="mz-gacts">${ acts }</div></section>`;
 	}
 	return `<section class="mz-groceries"><div class="nw-view-head" style="margin:34px 0 16px"><div><h2 class="mz-h2">${ esc( __( 'Groceries', 'mizan' ) ) }</h2><p>${ esc( list.length ? sprintf( __( '%1$d to buy · %2$d in the basket', 'mizan' ), left, ticked ) : __( 'What to buy for your meals. Type and press Enter.', 'mizan' ) ) }</p></div><div class="nw-acts">${ ticked ? `<button class="nw-btn nw-ghost" type="button" data-act="gr-clear">${ ic( 'trash', 15 ) }${ esc( __( 'Clear ticked', 'mizan' ) ) }</button>` : '' }<button class="nw-btn" type="button" data-act="gr-spend">${ ic( 'receipt', 15 ) }${ esc( __( 'Log spend', 'mizan' ) ) }</button></div></div>` +
 		`<div class="nw-panel"><form class="mz-gadd" data-grocery><label class="nw-qs-field">${ ic( 'plus' ) }<input type="text" name="name" maxlength="120" autocomplete="off" placeholder="${ esc( __( 'Add an item, e.g. Eggs × 30', 'mizan' ) ) }" aria-label="${ esc( __( 'Add a grocery item', 'mizan' ) ) }" required></label></form>` +
-		( list.length ? `<div class="mz-glist">${ list.map( row ).join( '' ) }</div>` : '' ) + `</div></section>`;
+		( list.length ? `<div class="mz-glist" data-gzone>${ list.map( row ).join( '' ) }</div>` : '' ) + `</div></section>`;
+}
+
+/** Drag to reorder (same pattern as the wishlist). */
+export function wireGroceryDrag( root ) {
+	root.querySelectorAll( '[data-gzone]' ).forEach( ( zone ) => {
+		let dragEl = null;
+		zone.addEventListener( 'dragstart', ( e ) => {
+			dragEl = e.target.closest( '[data-gdrag]' );
+			if ( dragEl ) {
+				dragEl.classList.add( 'nw-dragging' );
+				e.dataTransfer.effectAllowed = 'move';
+				try {
+					e.dataTransfer.setData( 'text/plain', dragEl.dataset.id );
+				} catch ( x ) {}
+			}
+		} );
+		zone.addEventListener( 'dragover', ( e ) => {
+			const over = dragEl && e.target.closest( '[data-gdrag]' );
+			e.preventDefault();
+			if ( ! over || over === dragEl ) {
+				return;
+			}
+			const r = over.getBoundingClientRect();
+			zone.insertBefore( dragEl, e.clientY > r.top + r.height / 2 ? over.nextSibling : over );
+		} );
+		zone.addEventListener( 'drop', ( e ) => e.preventDefault() );
+		zone.addEventListener( 'dragend', () => {
+			if ( ! dragEl ) {
+				return;
+			}
+			dragEl.classList.remove( 'nw-dragging' );
+			const next = dragEl.nextElementSibling;
+			const id = Number( dragEl.dataset.id );
+			dragEl = null;
+			const beforeId = next ? Number( next.dataset.id ) : null;
+			const me = item( id );
+			const target = beforeId ? item( beforeId ) : null;
+			if ( me ) {
+				const all = items( 'grocery' );
+				me.order = target ? target.order - 0.5 : ( all.length ? all[ all.length - 1 ].order : 0 ) + 1024;
+			}
+			moveItem( id, beforeId );
+		} );
+	} );
 }
 
 /** "Eggs × 30" or "Eggs x 30" becomes name Eggs, quantity 30. */
