@@ -234,11 +234,11 @@ function onMore( act, el, id, v ) {
 		'm-cat': () => re( () => H.setMealCat( v ) ),
 		'm-copy': () => H.copyWeek(),
 		'm-clear': () => H.clearWeek(),
-		'g-tick': () => H.tickGrocery( id ),
-		'g-edit': () => H.editGrocery( id ),
-		'g-del': () => H.removeGrocery( id ),
-		'g-clear': () => H.clearTicked(),
-		'g-spend': () => {
+		'gr-tick': () => H.tickGrocery( id ),
+		'gr-edit': () => H.editGrocery( id ),
+		'gr-del': () => H.removeGrocery( id ),
+		'gr-clear': () => H.clearTicked(),
+		'gr-spend': () => {
 			M.editTx( null, 'out' );
 			const f = document.getElementById( 'nw-dlg-form' );
 			f.querySelector( '[name="label"]' ).value = __( 'Groceries', 'mizan' );
