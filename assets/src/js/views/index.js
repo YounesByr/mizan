@@ -241,6 +241,9 @@ function onMore( act, el, id, v ) {
 		'debt-new': () => M.editDebt( null ),
 		'debt-edit': () => M.editDebt( id ),
 		'debt-pay': () => M.payDebt( id ),
+		'rc-new': () => M.editRecur( null ),
+		'rc-edit': () => M.editRecur( id ),
+		'rc-pay': () => M.payRecur( id ),
 		'w-tab': () => re( () => {
 			M.setWish( 'wishTab', v );
 			M.setWish( 'wishCat', 'all' );

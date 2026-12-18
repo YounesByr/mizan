@@ -455,3 +455,27 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 
 /* No border on library cards, placeholders included (owner, 2026-12-14). */
 .mz-mlib .mz-meal.mz-mph, .mz-mlib .mz-meal.mz-mph:hover { border-color: transparent; border-style: solid; }
+
+/* Money · Recurring (owner, 2026-12-18). */
+.mz-recurs { margin-top: 16px; }
+.mz-rctot { display: flex; align-items: baseline; gap: 10px; margin: -4px 0 14px; }
+.mz-rctot b { font: 700 24px/1 var(--nw-font-head); }
+.mz-rctot span { font-size: 13px; color: var(--nw-muted); }
+.mz-rclist { display: grid; border-top: 1px solid var(--nw-line); }
+.mz-recur { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--nw-line); }
+.mz-recur:last-child { border-bottom: 0; }
+.mz-rc { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-radius: 8px; }
+.mz-rc:hover { background: var(--nw-hover, var(--nw-sunken)); }
+.mz-rcic { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--nw-c) 18%, var(--nw-surface)); color: var(--nw-ci); }
+.mz-rc .nw-grow { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.mz-rc .nw-due { min-width: 150px; }
+/* Rows without a Paid button keep their columns in line with the rest. */
+.mz-recur:not(:has(> .nw-btn))::after { content: ''; width: 72px; flex: none; }
+.mz-rc b { font: 600 14px/1.25 var(--nw-font-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mz-rc small { font-size: 12px; color: var(--nw-muted); }
+.mz-rcamt { min-width: 92px; text-align: right; font: 600 14px/1 var(--nw-font-head); }
+.mz-recur > .nw-btn { flex: none; }
+.mz-recur.mz-ended .mz-rc { opacity: .55; }
+:root[data-theme="dark"] .mz-rcic { color: color-mix(in srgb, var(--nw-c) 60%, #fff); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mz-rcic { color: color-mix(in srgb, var(--nw-c) 60%, #fff); } }
+@media (max-width: 640px) { .mz-rc .nw-due { display: none; } .mz-rcamt { min-width: 0; } }

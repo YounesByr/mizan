@@ -5,7 +5,7 @@
 import { ic, icf } from '../lib/icons.js';
 import { __, sprintf } from '../lib/i18n.js';
 import { esc } from '../lib/format.js';
-import { items, item, todayISO, parse, fmt, col, cpair } from './model.js';
+import { items, item, todayISO, parse, fmt, days, iso, col, cpair } from './model.js';
 import { saveItem, deleteItem, moveItem } from './actions.js';
 import { openForm } from './form.js';
 
@@ -68,6 +68,7 @@ export function viewMoney() {
 					.join( '' )
 				: `<div class="nw-empty">${ esc( __( 'No debts. Keep it that way.', 'mizan' ) ) }</div>`
 		}</div></div>` +
+		recurSection() +
 		wishSection()
 	);
 }
@@ -282,3 +283,90 @@ export function payDebt( id ) {
 export const setWish = ( key, v ) => {
 	ui[ key ] = v;
 };
+
+/* ---------- Recurring (owner, 2026-12-18) ----------
+ * Fixed costs that come back: gym, subscriptions, internet, insurance. The
+ * head shows their monthly equivalent; "Paid" logs the expense and moves the
+ * due date one period on. */
+export const RECUR_CATS = () => [
+	[ 'subscription', __( 'Subscription', 'mizan' ), 'sparkle', 'grape' ],
+	[ 'bills', __( 'Bills', 'mizan' ), 'wifi-high', 'blue' ],
+	[ 'sport', __( 'Sport', 'mizan' ), 'barbell', 'emerald' ],
+	[ 'food', __( 'Food', 'mizan' ), 'fork-knife', 'gold' ],
+	[ 'transport', __( 'Transport', 'mizan' ), 'scooter', 'sky' ],
+	[ 'insurance', __( 'Insurance', 'mizan' ), 'shield-check', 'teal' ],
+	[ 'other', __( 'Other', 'mizan' ), 'tag', 'slate' ],
+];
+const EVERY = () => ( { month: [ 1, __( 'Monthly', 'mizan' ) ], quarter: [ 3, __( 'Every 3 months', 'mizan' ) ], year: [ 12, __( 'Yearly', 'mizan' ) ] } );
+const recurCat = ( k ) => RECUR_CATS().find( ( c ) => c[ 0 ] === k ) || RECUR_CATS()[ 6 ];
+const ended = ( r ) => !! r.ends && r.ends < todayISO();
+export const recurs = () => items( 'recur' );
+/** Monthly equivalent of one item; ended items and items without an amount count 0. */
+export const perMonth = ( r ) => ( ended( r ) || ! r.amount ? 0 : r.amount / ( EVERY()[ r.every ] || EVERY().month )[ 0 ] );
+export const recurMonthly = () => recurs().reduce( ( a, r ) => a + perMonth( r ), 0 );
+const nextDue = ( due, every ) => {
+	const d = parse( due ) || new Date();
+	const day = d.getDate();
+	d.setDate( 1 );
+	d.setMonth( d.getMonth() + ( EVERY()[ every ] || EVERY().month )[ 0 ] );
+	d.setDate( Math.min( day, new Date( d.getFullYear(), d.getMonth() + 1, 0 ).getDate() ) );
+	return iso( d );
+};
+
+function recurSection() {
+	const list = recurs().slice().sort( ( a, b ) => ended( a ) - ended( b ) || ( a.due || '9' ).localeCompare( b.due || '9' ) );
+	const due = ( r ) => {
+		if ( ended( r ) ) {
+			return `<span class="nw-due">${ esc( sprintf( __( 'Ended %s', 'mizan' ), fmt( r.ends ) ) ) }</span>`;
+		}
+		if ( ! r.due ) {
+			return `<span class="nw-due">${ esc( __( 'No due date', 'mizan' ) ) }</span>`;
+		}
+		const n = days( r.due );
+		const cls = n < 0 ? ' nw-late' : n <= 3 ? ' nw-soon' : '';
+		const txt = n < 0 ? sprintf( __( 'Late · %s', 'mizan' ), fmt( r.due ) ) : n === 0 ? __( 'Due today', 'mizan' ) : sprintf( __( 'Due %s', 'mizan' ), fmt( r.due ) );
+		return `<span class="nw-due${ cls }">${ ic( 'calendar-blank' ) }${ esc( txt ) }</span>`;
+	};
+	const row = ( r ) => {
+		const [ , cn, ci, cc ] = recurCat( r.cat );
+		const ev = ( EVERY()[ r.every ] || EVERY().month )[ 1 ];
+		const amt = r.amount ? `${ Math.round( r.amount ).toLocaleString() } MAD` : `<span class="mz-noprice">${ esc( __( 'No amount yet', 'mizan' ) ) }</span>`;
+		const pay = ! ended( r ) && r.amount && r.due ? `<button class="nw-btn nw-sm" type="button" data-act="rc-pay" data-id="${ r.id }">${ ic( 'check', 14 ) }${ esc( __( 'Paid', 'mizan' ) ) }</button>` : '';
+		return `<div class="mz-recur${ ended( r ) ? ' mz-ended' : '' }"><button class="mz-rowbtn mz-rc" type="button" data-act="rc-edit" data-id="${ r.id }"><span class="mz-rcic" style="${ cpair( cc ) }" title="${ esc( cn ) }">${ ic( ci, 16 ) }</span><span class="nw-grow"><b>${ esc( r.name ) }</b><small>${ esc( ev + ' · ' + cn ) }</small></span>${ due( r ) }<span class="mz-rcamt nw-tnum">${ amt }</span></button>${ pay }</div>`;
+	};
+	return `<section class="nw-panel mz-recurs"><h3>${ esc( __( 'Recurring', 'mizan' ) ) }<span><button class="nw-btn nw-sm nw-ghost" type="button" data-act="rc-new">${ ic( 'plus', 14 ) }${ esc( __( 'Recurring', 'mizan' ) ) }</button></span></h3>` +
+		`<div class="mz-rctot"><b class="nw-tnum">≈ ${ MAD( recurMonthly() ) }</b><span>${ esc( __( 'a month for everything below', 'mizan' ) ) }</span></div>` +
+		( list.length ? `<div class="mz-rclist">${ list.map( row ).join( '' ) }</div>` : `<div class="nw-empty">${ ic( 'repeat' ) }${ esc( __( 'Add the costs that come back: gym, subscriptions, internet.', 'mizan' ) ) }</div>` ) +
+		`</section>`;
+}
+
+export function editRecur( id ) {
+	const r = id ? item( id ) : { name: '', amount: '', every: 'month', due: '', ends: '', cat: 'subscription' };
+	openForm( {
+		title: id ? __( 'Edit recurring', 'mizan' ) : __( 'New recurring', 'mizan' ),
+		fields: [
+			{ name: 'name', label: __( 'Name', 'mizan' ), required: true, half: true, autofocus: ! id },
+			{ name: 'amount', label: __( 'Amount (MAD)', 'mizan' ), type: 'number', step: 1, half: true, placeholder: __( 'Leave empty if unknown', 'mizan' ) },
+			{ name: 'every', label: __( 'Repeats', 'mizan' ), type: 'select', half: true, options: Object.entries( EVERY() ).map( ( [ k, [ , n ] ] ) => [ k, n ] ) },
+			{ name: 'cat', label: __( 'Category', 'mizan' ), type: 'select', half: true, options: RECUR_CATS().map( ( [ k, n ] ) => [ k, n ] ) },
+			{ name: 'due', label: __( 'Next due', 'mizan' ), type: 'date', half: true },
+			{ name: 'ends', label: __( 'Ends (optional)', 'mizan' ), type: 'date', half: true },
+		],
+		values: r,
+		save: ( v ) => saveItem( 'recur', id, Object.assign( v, { amount: Number( v.amount ) || 0 } ) ),
+		remove: id ? () => deleteItem( id, __( 'Deleted.', 'mizan' ) ) : null,
+	} );
+}
+
+/** Log the payment as an expense today and move the due date one period on. */
+export async function payRecur( id ) {
+	const r = item( id );
+	if ( ! r ) {
+		return;
+	}
+	const tx = await saveItem( 'tx', null, { dir: 'out', date: todayISO(), amount: r.amount, label: r.name, cat: recurCat( r.cat )[ 1 ] } );
+	if ( tx ) {
+		const next = nextDue( r.due, r.every );
+		await saveItem( 'recur', id, { due: next }, sprintf( __( 'Paid. Next due %s.', 'mizan' ), fmt( next ) ) );
+	}
+}

@@ -85,6 +85,14 @@ final class ItemTypes {
 			'total' => 'num',
 			'note'  => 'line',
 		),
+		'recur'    => array(
+			'name'   => 'line',
+			'amount' => 'num',
+			'every'  => 'enum:month|quarter|year',
+			'due'    => 'date',
+			'ends'   => 'date',
+			'cat'    => 'enum:subscription|bills|sport|food|transport|insurance|other',
+		),
 		'wish'     => array(
 			'name'       => 'line',
 			'cat'        => 'enum:setup|clothes|shoes|sport|kitchen|accessories|care|home|transport|other',
