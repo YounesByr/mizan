@@ -292,7 +292,7 @@ export const RECUR_CATS = () => [
 	[ 'subscription', __( 'Subscription', 'mizan' ), 'sparkle', 'grape', '✨' ],
 	[ 'bills', __( 'Bills', 'mizan' ), 'wifi-high', 'blue', '📶' ],
 	[ 'sport', __( 'Sport', 'mizan' ), 'barbell', 'emerald', '🏋️' ],
-	[ 'food', __( 'Food', 'mizan' ), 'fork-knife', 'gold', '🍽️' ],
+	[ 'food', __( 'Food', 'mizan' ), 'fork-knife', 'gold', '🥑' ],
 	[ 'transport', __( 'Transport', 'mizan' ), 'scooter', 'sky', '🛵' ],
 	[ 'insurance', __( 'Insurance', 'mizan' ), 'shield-check', 'teal', '🛡️' ],
 	[ 'other', __( 'Other', 'mizan' ), 'tag', 'slate', '🏷️' ],
@@ -332,7 +332,7 @@ function recurSection() {
 		const ev = ( EVERY()[ r.every ] || EVERY().month )[ 1 ];
 		const amt = r.amount ? `${ Math.round( r.amount ).toLocaleString() } MAD` : `<span class="mz-noprice">${ esc( __( 'No amount yet', 'mizan' ) ) }</span>`;
 		const pay = ! ended( r ) && r.amount && r.due ? `<button class="nw-btn nw-sm" type="button" data-act="rc-pay" data-id="${ r.id }">${ ic( 'check', 14 ) }${ esc( __( 'Paid', 'mizan' ) ) }</button>` : '';
-		return `<div class="mz-recur${ ended( r ) ? ' mz-ended' : '' }"><button class="mz-rowbtn mz-rc" type="button" data-act="rc-edit" data-id="${ r.id }"><span class="mz-rcic" style="${ cpair( cc ) }" title="${ esc( cn ) }" role="img" aria-label="${ esc( cn ) }">${ emoji }</span><span class="nw-grow"><b>${ esc( r.name ) }</b><small>${ esc( ev + ' · ' + cn ) }</small></span>${ due( r ) }<span class="mz-rcamt nw-tnum">${ amt }</span></button>${ pay }</div>`;
+		return `<div class="mz-recur${ ended( r ) ? ' mz-ended' : '' }"><button class="mz-rowbtn mz-rc" type="button" data-act="rc-edit" data-id="${ r.id }"><span class="mz-rcic" style="${ cpair( cc ) }" title="${ esc( cn ) }" role="img" aria-label="${ esc( cn ) }">${ r.imgUrl ? `<img src="${ esc( r.imgUrl ) }" alt="">` : emoji }</span><span class="nw-grow"><b>${ esc( r.name ) }</b><small>${ esc( ev + ' · ' + cn ) }</small></span>${ due( r ) }<span class="mz-rcamt nw-tnum">${ amt }</span></button>${ pay }</div>`;
 	};
 	return `<section class="nw-panel mz-recurs"><h3>${ esc( __( 'Recurring', 'mizan' ) ) }<span><button class="nw-btn nw-sm nw-ghost" type="button" data-act="rc-new">${ ic( 'plus', 14 ) }${ esc( __( 'Recurring', 'mizan' ) ) }</button></span></h3>` +
 		`<div class="mz-rctot"><b class="nw-tnum">≈ ${ MAD( recurMonthly() ) }</b><span>${ esc( __( 'a month for everything below', 'mizan' ) ) }</span></div>` +
@@ -351,6 +351,7 @@ export function editRecur( id ) {
 			{ name: 'cat', label: __( 'Category', 'mizan' ), type: 'select', half: true, options: RECUR_CATS().map( ( [ k, n ] ) => [ k, n ] ) },
 			{ name: 'due', label: __( 'Next due', 'mizan' ), type: 'date', half: true },
 			{ name: 'ends', label: __( 'Ends (optional)', 'mizan' ), type: 'date', half: true },
+			{ name: 'img', label: __( 'Icon (optional, replaces the emoji)', 'mizan' ), type: 'image', url: r.imgUrl },
 		],
 		values: r,
 		save: ( v ) => saveItem( 'recur', id, Object.assign( v, { amount: Number( v.amount ) || 0 } ) ),

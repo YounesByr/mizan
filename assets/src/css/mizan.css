@@ -482,3 +482,5 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 :root[data-theme="dark"] .mz-rcic { color: color-mix(in srgb, var(--nw-c) 60%, #fff); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mz-rcic { color: color-mix(in srgb, var(--nw-c) 60%, #fff); } }
 @media (max-width: 640px) { .mz-rc .nw-due { display: none; } .mz-rcamt { min-width: 0; } }
+
+.mz-rcic img { width: 24px; height: 24px; object-fit: contain; display: block; }

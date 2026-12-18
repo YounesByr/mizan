@@ -92,6 +92,7 @@ final class ItemTypes {
 			'due'    => 'date',
 			'ends'   => 'date',
 			'cat'    => 'enum:subscription|bills|sport|food|transport|insurance|other',
+			'img'    => 'media',
 		),
 		'wish'     => array(
 			'name'       => 'line',
