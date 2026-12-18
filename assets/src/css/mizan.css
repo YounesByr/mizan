@@ -469,7 +469,7 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 .mz-recur { transition: background-color .15s; }
 .mz-recur:hover { background: color-mix(in srgb, var(--nw-fg) 3.5%, transparent); }
 .mz-rc:hover { background: none; }
-.mz-rcic { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--nw-c) 18%, var(--nw-surface)); color: var(--nw-ci); font: 18px/1 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.mz-rcic { width: 32px; height: 32px; flex: none; display: grid; place-items: center; background: none; font: 22px/1 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
 .mz-rc .nw-grow { flex: 1; display: grid; gap: 3px; min-width: 0; }
 .mz-rc .nw-due { min-width: 150px; }
 /* Rows without a Paid button keep their columns in line with the rest. */
