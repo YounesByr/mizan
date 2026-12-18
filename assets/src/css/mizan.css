@@ -499,3 +499,12 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 .mz-gro .nw-check.nw-on .nw-ic { opacity: 1; }
 .mz-gro.mz-done .mz-gname b { text-decoration: line-through; color: var(--nw-faint); }
 .mz-rcamt small { display: block; margin-top: 4px; font: 400 11.5px/1 var(--nw-font-body, inherit); color: var(--nw-muted); }
+
+/* Meals · Today (owner, 2026-12-18): meals left, Macronutrients + Groceries right. */
+.mz-day2 { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 24px; align-items: start; }
+.mz-dside { display: grid; gap: 16px; }
+.mz-dside .mz-macros .mz-rings { margin-top: 18px; }
+.mz-gside .mz-glist { margin-top: 6px; }
+.mz-gacts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.mz-gside h3 span { font-size: 12px; }
+@media (max-width: 960px) { .mz-day2 { grid-template-columns: 1fr; } }

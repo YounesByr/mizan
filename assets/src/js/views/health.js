@@ -31,7 +31,7 @@ export function viewHealth() {
 	if ( ui.tab === 'body' ) {
 		body = tabs + vBody();
 	} else if ( ui.tab === 'meals' ) {
-		body = tabs + seg( 'm-view', [ [ 'day', __( 'Today', 'mizan' ), 'sun' ], [ 'week', __( 'Week', 'mizan' ), 'calendar-blank' ] ], ui.meal, 'mz-mseg' ) + ( ui.meal === 'week' ? vWeek() : vDay() ) + vGroceries() + vLibrary();
+		body = tabs + seg( 'm-view', [ [ 'day', __( 'Today', 'mizan' ), 'sun' ], [ 'week', __( 'Week', 'mizan' ), 'calendar-blank' ] ], ui.meal, 'mz-mseg' ) + ( ui.meal === 'week' ? vWeek() + vGroceries() : vDay() ) + vLibrary();
 	} else {
 		body = tabs + seg( 'wk-view', [ [ 'session', __( 'Session', 'mizan' ), 'play' ], [ 'program', __( 'Program', 'mizan' ), 'list-checks' ] ], ui.wk, 'mz-mseg' ) + ( ui.wk === 'program' ? vProgram() : vSession() );
 	}
@@ -598,7 +598,8 @@ function vDay() {
 			return `<div class="mz-slot" style="${ cpair( c ) }"><div class="mz-slab"><span>${ esc( n ) }</span></div><button class="mz-sph" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }" aria-label="${ esc( sprintf( __( 'Pick a %s', 'mizan' ), n.toLowerCase() ) ) }">${ m && m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="">` : ic( i, 26 ) }</button><div class="mz-sinfo"><b>${ esc( m ? m.name : sprintf( __( 'Pick a %s', 'mizan' ), n.toLowerCase() ) ) }</b><span class="mz-srule"></span><span class="mz-smac">${ m ? esc( `${ r0( t.kcal ) } kcal · ${ r0( t.carbs ) } carbs · ${ r0( t.protein ) } protein · ${ r0( t.fat ) } fat` ) : '— kcal · — carbs · — protein · — fat' }</span><button class="nw-btn nw-sm" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }">${ ic( m ? 'swap' : 'plus', 14 ) }${ esc( m ? __( 'Change', 'mizan' ) : __( 'From my meals', 'mizan' ) ) }</button></div></div>`;
 		} )
 		.join( '' );
-	return `<div class="mz-day">${ macros }<section><div class="nw-label">${ esc( __( 'Today’s meals', 'mizan' ) ) }<span class="nw-n nw-tnum">${ esc( `${ r0( tt.kcal ).toLocaleString() } / ${ kcal.toLocaleString() } kcal` ) }</span></div><div class="mz-plan mz-plan2">${ slots }</div></section></div>`;
+	// Owner, 2026-12-18: Today's meals on the left; Macronutrients, then Groceries, on the right.
+	return `<div class="mz-day2"><section><div class="nw-label">${ esc( __( 'Today’s meals', 'mizan' ) ) }<span class="nw-n nw-tnum">${ esc( `${ r0( tt.kcal ).toLocaleString() } / ${ kcal.toLocaleString() } kcal` ) }</span></div><div class="mz-plan">${ slots }</div></section><aside class="mz-dside">${ macros }${ vGroceries( true ) }</aside></div>`;
 }
 
 const weekDates = () => {
@@ -804,11 +805,16 @@ export const lastDayStart = () => dayStart( Date.now() );
  * what Money → Recurring → Food adds up. */
 const groceries = () => items( 'grocery' ).slice().sort( ( a, b ) => Number( a.done ) - Number( b.done ) );
 
-function vGroceries() {
+function vGroceries( side = false ) {
 	const list = groceries();
 	const left = list.filter( ( g ) => ! g.done ).length;
 	const ticked = list.length - left;
 	const row = ( g ) => `<div class="mz-gro${ g.done ? ' mz-done' : '' }"><button class="nw-check${ g.done ? ' nw-on' : '' }" type="button" data-act="gr-tick" data-id="${ g.id }" aria-pressed="${ g.done ? 'true' : 'false' }" aria-label="${ esc( g.name ) }">${ ic( 'check' ) }</button><button class="mz-rowbtn mz-gname" type="button" data-act="gr-edit" data-id="${ g.id }"><b>${ esc( g.name ) }</b>${ g.qty ? `<small>${ esc( g.qty ) }</small>` : '' }</button><button class="nw-iconbtn" type="button" data-act="gr-del" data-id="${ g.id }" aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 14 ) }</button></div>`;
+	const acts = `${ ticked ? `<button class="nw-btn nw-sm nw-ghost" type="button" data-act="gr-clear">${ ic( 'trash', 14 ) }${ esc( __( 'Clear ticked', 'mizan' ) ) }</button>` : '' }<button class="nw-btn nw-sm" type="button" data-act="gr-spend">${ ic( 'receipt', 14 ) }${ esc( __( 'Log spend', 'mizan' ) ) }</button>`;
+	const form = `<form class="mz-gadd" data-grocery><label class="nw-qs-field">${ ic( 'plus' ) }<input type="text" name="name" maxlength="120" autocomplete="off" placeholder="${ esc( __( 'Add an item, e.g. Eggs × 30', 'mizan' ) ) }" aria-label="${ esc( __( 'Add a grocery item', 'mizan' ) ) }" required></label></form>`;
+	if ( side ) {
+		return `<section class="nw-panel mz-groceries mz-gside"><h3>${ esc( __( 'Groceries', 'mizan' ) ) }<span class="nw-tnum">${ esc( list.length ? sprintf( __( '%1$d to buy · %2$d in basket', 'mizan' ), left, ticked ) : '' ) }</span></h3>${ form }${ list.length ? `<div class="mz-glist">${ list.map( row ).join( '' ) }</div>` : '' }<div class="mz-gacts">${ acts }</div></section>`;
+	}
 	return `<section class="mz-groceries"><div class="nw-view-head" style="margin:34px 0 16px"><div><h2 class="mz-h2">${ esc( __( 'Groceries', 'mizan' ) ) }</h2><p>${ esc( list.length ? sprintf( __( '%1$d to buy · %2$d in the basket', 'mizan' ), left, ticked ) : __( 'What to buy for your meals. Type and press Enter.', 'mizan' ) ) }</p></div><div class="nw-acts">${ ticked ? `<button class="nw-btn nw-ghost" type="button" data-act="gr-clear">${ ic( 'trash', 15 ) }${ esc( __( 'Clear ticked', 'mizan' ) ) }</button>` : '' }<button class="nw-btn" type="button" data-act="gr-spend">${ ic( 'receipt', 15 ) }${ esc( __( 'Log spend', 'mizan' ) ) }</button></div></div>` +
 		`<div class="nw-panel"><form class="mz-gadd" data-grocery><label class="nw-qs-field">${ ic( 'plus' ) }<input type="text" name="name" maxlength="120" autocomplete="off" placeholder="${ esc( __( 'Add an item, e.g. Eggs × 30', 'mizan' ) ) }" aria-label="${ esc( __( 'Add a grocery item', 'mizan' ) ) }" required></label></form>` +
 		( list.length ? `<div class="mz-glist">${ list.map( row ).join( '' ) }</div>` : '' ) + `</div></section>`;
