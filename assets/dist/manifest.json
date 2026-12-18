@@ -4,12 +4,12 @@
     "src": "img/mark.png"
   },
   "js/app.js": {
-    "file": "assets/app-OSednEmv.js",
+    "file": "assets/app-BK_lL7HC.js",
     "name": "app",
     "src": "js/app.js",
     "isEntry": true,
     "css": [
-      "assets/app-BdjCZdzY.css"
+      "assets/app-72QXMaZ2.css"
     ],
     "assets": [
       "assets/mark-HoViwGZf.png"
