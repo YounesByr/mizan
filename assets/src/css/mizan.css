@@ -513,9 +513,3 @@ dialog:has(.mz-ing) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 .mz-gro .mz-grip { cursor: grab; margin-right: -6px; opacity: .55; }
 .mz-gro:hover .mz-grip { opacity: 1; }
 .mz-gro.nw-dragging { opacity: .45; }
-
-/* Groceries beside the meals (owner, 2026-12-18): a long
-   list scrolls inside the card instead of stretching the page. */
-.mz-gside .mz-glist { max-height: 400px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin-right: -8px; padding-right: 8px;
-	-webkit-mask: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); mask: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); }
-.mz-gside .mz-glist:not(:has(.mz-gro:nth-child(9))) { -webkit-mask: none; mask: none; }
