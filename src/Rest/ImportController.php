@@ -121,13 +121,15 @@ final class ImportController extends Controller {
 					'priority'   => in_array( $priority, TaskRepository::PRIORITIES, true ) ? $priority : '',
 					'due_date'   => Db::date_in( $t['due'] ?? '' ),
 					'sort_order' => $tasks->append_order( 'status', $status ),
-					'done_at'    => 'done' === $status ? Db::now() : null,
+					'done_at'    => 'done' === $status ? ( is_numeric( $t['doneAt'] ?? null ) && $t['doneAt'] > 0 ? gmdate( 'Y-m-d H:i:s', (int) ( $t['doneAt'] / 1000 ) ) : Db::now() ) : null,
 				)
 			);
 			++$count['tasks'];
 		}
 
 		$items = new ItemRepository();
+		$ids   = array(); // Old id (from an export) => new id.
+		$added = array(); // New id => [ type, cleaned data ].
 		foreach ( (array) ( $data['items'] ?? array() ) as $row ) {
 			$type = is_array( $row ) ? (string) ( $row['type'] ?? '' ) : '';
 			if ( ! ItemTypes::exists( $type ) ) {
@@ -139,14 +141,32 @@ final class ImportController extends Controller {
 					$count['photos'] += $row[ $field ] ? 1 : 0;
 				}
 			}
-			$items->insert(
+			$clean = ItemTypes::clean( $type, $row );
+			$new   = $items->insert(
 				array(
 					'type'       => $type,
-					'data'       => (string) wp_json_encode( ItemTypes::clean( $type, $row ) ),
+					'data'       => (string) wp_json_encode( $clean ),
 					'sort_order' => $items->append_order( 'type', $type ),
 				)
 			);
+			if ( $new ) {
+				if ( isset( $row['id'] ) && is_numeric( $row['id'] ) ) {
+					$ids[ (int) $row['id'] ] = $new;
+				}
+				$added[ $new ] = array( $type, $clean );
+			}
 			++$count['items'];
+		}
+
+		// An export links items by id (a session to its day, a set to its
+		// exercise, a plan to its meal…). Point those links at the new ids.
+		if ( $ids ) {
+			foreach ( $added as $new => list( $type, $clean ) ) {
+				$linked = self::relink( $type, $clean, $ids );
+				if ( $linked !== $clean ) {
+					$items->update( $new, array( 'data' => (string) wp_json_encode( $linked ) ) );
+				}
+			}
 		}
 
 		if ( isset( $data['settings'] ) && is_array( $data['settings'] ) ) {
@@ -156,6 +176,47 @@ final class ImportController extends Controller {
 		$done[] = $hash;
 		update_option( self::DONE_OPTION, array_slice( array_unique( $done ), -20 ), false );
 		return self::respond( $count );
+	}
+
+	/**
+	 * Map the id links of one item through the old => new id table.
+	 *
+	 * @param string               $type Item type.
+	 * @param array<string, mixed> $d    Cleaned fields.
+	 * @param array<int, int>      $ids  Old id => new id.
+	 * @return array<string, mixed>
+	 */
+	private static function relink( string $type, array $d, array $ids ): array {
+		$map  = static fn ( mixed $old ): int => $ids[ (int) $old ] ?? 0;
+		$rows = static function ( mixed $list, string $key ) use ( $map ): array {
+			return array_map(
+				static function ( mixed $r ) use ( $map, $key ): mixed {
+					if ( is_array( $r ) && ! empty( $r[ $key ] ) ) {
+						$r[ $key ] = $map( $r[ $key ] );
+					}
+					return $r;
+				},
+				(array) $list
+			);
+		};
+		$fields = array(
+			'session' => array( 'dayId' ),
+			'plan'    => array( 'mealId' ),
+			'tx'      => array( 'debtId', 'wishId' ),
+			'wish'    => array( 'boughtTx' ),
+		);
+		foreach ( $fields[ $type ] ?? array() as $f ) {
+			if ( ! empty( $d[ $f ] ) ) {
+				$d[ $f ] = $map( $d[ $f ] );
+			}
+		}
+		if ( 'session' === $type && isset( $d['sets'] ) ) {
+			$d['sets'] = $rows( $d['sets'], 'exId' );
+		}
+		if ( 'day' === $type && isset( $d['exercises'] ) ) {
+			$d['exercises'] = $rows( $d['exercises'], 'exId' );
+		}
+		return $d;
 	}
 
 	/**

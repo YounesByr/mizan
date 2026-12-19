@@ -40,6 +40,7 @@ final class Plugin {
 		Rest\MediaController::class,
 		Rest\SettingsController::class,
 		Rest\ImportController::class,
+		Rest\ExportController::class,
 	);
 
 	/**

@@ -372,8 +372,37 @@ function openImport() {
 	);
 }
 
+/** Download everything as one .zip (the shape Import reads). */
+let exporting = false;
+async function runExport() {
+	if ( exporting ) {
+		return;
+	}
+	exporting = true;
+	toast( __( 'Preparing the export…', 'mizan' ) );
+	try {
+		const res = await fetch( window.mizan.restUrl + 'export', { headers: { 'X-WP-Nonce': window.mizan.nonce }, credentials: 'same-origin' } );
+		if ( ! res.ok || ! ( res.headers.get( 'Content-Type' ) || '' ).includes( 'zip' ) ) {
+			throw new Error( String( res.status ) );
+		}
+		const blob = await res.blob();
+		const a = document.createElement( 'a' );
+		a.href = URL.createObjectURL( blob );
+		a.download = `mizan-export-${ new Date().toISOString().slice( 0, 10 ) }.zip`;
+		document.body.appendChild( a );
+		a.click();
+		a.remove();
+		setTimeout( () => URL.revokeObjectURL( a.href ), 5000 );
+		toast( __( 'Export downloaded.', 'mizan' ) );
+	} catch ( e ) {
+		toast( __( 'The export failed. Try again.', 'mizan' ) );
+	}
+	exporting = false;
+}
+
 export function mountViews() {
 	window.addEventListener( 'mz:import', openImport );
+	window.addEventListener( 'mz:export', runExport );
 	main = document.getElementById( 'nw-main' );
 	bind( Alpine.store( 'mz' ) );
 	mountDialog();
