@@ -35,6 +35,7 @@ final class ItemTypes {
 			'muscles' => 'lines',
 			'img'     => 'media',
 			'notes'   => 'text',
+			'unit'    => 'enum:kg|lb',
 		),
 		'day'      => array(
 			'name'      => 'line',
@@ -206,6 +207,7 @@ final class ItemTypes {
 						'reps' => 'num',
 						'rir'  => 'rir',
 						'done' => 'bool',
+						'warm' => 'bool',
 						'at'   => 'int',
 					)
 				);

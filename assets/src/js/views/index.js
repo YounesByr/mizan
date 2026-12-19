@@ -198,6 +198,8 @@ function onMore( act, el, id, v ) {
 			H.ui.rirFor = null;
 		} ),
 		'wk-set': () => H.toggleSet( Number( v ) ),
+		'wk-warm': () => H.toggleWarm( Number( v ) ),
+		'wk-unit': () => H.toggleUnit( id ),
 		'wk-rir': () => re( () => ( H.ui.rirFor = H.ui.rirFor === Number( v ) ? null : Number( v ) ) ),
 		'wk-rirv': () => {
 			const i = H.ui.rirFor;
@@ -287,7 +289,9 @@ function onMore( act, el, id, v ) {
 function onInput( e ) {
 	const el = e.target.closest( '[data-set][data-f]' );
 	if ( el ) {
-		H.updateSet( Number( el.dataset.set ), { [ el.dataset.f ]: Number( el.value ) || 0 } );
+		const i = Number( el.dataset.set );
+		const k = ( H.activeSessionSets() || [] )[ i ];
+		H.updateSet( i, { [ el.dataset.f ]: el.dataset.f === 'kg' && k ? H.toKg( el.value, k.exId ) : Number( el.value ) || 0 } );
 	}
 }
 

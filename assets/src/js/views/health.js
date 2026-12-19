@@ -42,6 +42,7 @@ export function viewHealth() {
 const days = () => items( 'day' );
 const sessions = () => items( 'session' ).sort( ( a, b ) => ( b.started || 0 ) - ( a.started || 0 ) );
 const activeSession = () => sessions().find( ( s ) => ! s.finished && s.date === todayISO() ) || null;
+export const activeSessionSets = () => ( activeSession() || {} ).sets;
 const weekStart = ( d = new Date() ) => {
 	const x = new Date( d );
 	x.setHours( 0, 0, 0, 0 );
@@ -52,9 +53,20 @@ const thisWeekSessions = () => sessions().filter( ( s ) => s.finished && parse( 
 
 /** What you lifted last time for an exercise: the latest finished session that has it. */
 function lastSets( exId, beforeId ) {
-	const s = sessions().find( ( x ) => x.id !== beforeId && x.finished && ( x.sets || [] ).some( ( k ) => k.exId === exId && k.done ) );
-	return s ? s.sets.filter( ( k ) => k.exId === exId && k.done ) : [];
+	const s = sessions().find( ( x ) => x.id !== beforeId && x.finished && ( x.sets || [] ).some( ( k ) => k.exId === exId && k.done && work( k ) ) );
+	return s ? s.sets.filter( ( k ) => k.exId === exId && k.done && work( k ) ) : [];
 }
+
+/* Units (owner, 2026-12-19): weights are stored in kg; each exercise shows and
+ * takes them in its own unit, since gyms mix kg plates and lb machines. */
+const LB = 0.45359237;
+export const unitOf = ( exId ) => ( ( item( exId ) || {} ).unit === 'lb' ? 'lb' : 'kg' );
+const trim1 = ( n ) => String( Math.round( n * 10 ) / 10 );
+/** A stored kg value shown in the exercise's unit. */
+export const showW = ( kg, exId ) => ( ! kg ? '' : unitOf( exId ) === 'lb' ? trim1( kg / LB ) : trim1( kg ) );
+/** A typed value in the exercise's unit, back to kg. */
+export const toKg = ( v, exId ) => ( unitOf( exId ) === 'lb' ? Math.round( ( Number( v ) || 0 ) * LB * 100 ) / 100 : Number( v ) || 0 );
+const work = ( k ) => ! k.warm;
 
 /** Next time: if every set reached the top of the rep range with RIR ≥ 2, add 2.5 kg. */
 function nextTime( exId, planRow ) {
@@ -65,7 +77,8 @@ function nextTime( exId, planRow ) {
 	const top = Number( String( ( planRow && planRow.reps ) || '' ).split( /[–-]/ ).pop() ) || 0;
 	const kg = Math.max( ...last.map( ( k ) => Number( k.kg ) || 0 ) );
 	const hit = top && last.every( ( k ) => Number( k.reps ) >= top && ( k.rir === null || k.rir >= 2 ) );
-	return hit ? { kg: kg + 2.5, reps: String( planRow.reps ).split( /[–-]/ )[ 0 ], why: sprintf( /* translators: %d: reps. */ __( 'You hit %d reps on every set: add 2.5 kg.', 'mizan' ), top ) } : { kg, reps: '', why: __( 'Same weight: beat last time’s reps.', 'mizan' ) };
+	const step = unitOf( exId ) === 'lb' ? 5 * LB : 2.5;
+	return hit ? { kg: kg + step, reps: String( planRow.reps ).split( /[–-]/ )[ 0 ], why: sprintf( /* translators: 1: reps, 2: "2.5 kg" or "5 lb". */ __( 'You hit %1$d reps on every set: add %2$s.', 'mizan' ), top, unitOf( exId ) === 'lb' ? '5 lb' : '2.5 kg' ) } : { kg, reps: '', why: __( 'Same weight: beat last time’s reps.', 'mizan' ) };
 }
 
 function vSession() {
@@ -97,7 +110,8 @@ function vSession() {
 	const planRow = day && ( day.exercises || [] ).find( ( r ) => r.exId === exId );
 	const setsOf = ( id ) => s.sets.map( ( k, i ) => [ k, i ] ).filter( ( [ k ] ) => k.exId === id );
 	const mine = setsOf( exId );
-	const doneN = mine.filter( ( [ k ] ) => k.done ).length;
+	const workM = mine.filter( ( [ k ] ) => work( k ) );
+	const doneN = workM.filter( ( [ k ] ) => k.done ).length;
 	const exDone = ( id ) => setsOf( id ).every( ( [ k ] ) => k.done );
 	const total = s.sets.length;
 	const allDone = s.sets.filter( ( k ) => k.done ).length;
@@ -112,15 +126,21 @@ function vSession() {
 		} )
 		.join( '' ) }<button class="mz-exthumb mz-xadd" type="button" data-act="wk-add-ex" title="${ esc( __( 'Add exercise', 'mizan' ) ) }" aria-label="${ esc( __( 'Add exercise', 'mizan' ) ) }"><span class="mz-xpic">${ ic( 'plus', 22 ) }</span></button></div>`;
 
+	const u = unitOf( exId );
+	let wn = 0;
+	const curI = ( mine.find( ( [ k ] ) => ! k.done ) || [] )[ 1 ];
 	const rows = mine
 		.map( ( [ k, i ], n ) => {
-			const prev = last[ n ];
+			// Warm-ups show W and are not numbered; working sets count 1, 2, 3…
+			const num = k.warm ? 0 : ++wn;
+			const prev = k.warm ? null : last[ num - 1 ];
+			const label = k.warm ? __( 'Warm-up', 'mizan' ) : sprintf( __( 'Set %d', 'mizan' ), num );
 			return (
-				`<tr class="${ k.done ? 'mz-done' : '' }${ n === doneN ? ' mz-cur' : '' }"><td><span class="mz-setn">${ n + 1 }</span></td><td class="mz-tgtc">${ prev ? esc( `${ prev.kg } kg × ${ prev.reps }` ) : '—' }</td>` +
-				`<td><input class="mz-cell mz-in" inputmode="decimal" data-set="${ i }" data-f="kg" value="${ k.kg || '' }" placeholder="${ prev ? prev.kg : 'kg' }" aria-label="${ esc( sprintf( __( 'Set %d weight, kg', 'mizan' ), n + 1 ) ) }"></td>` +
-				`<td><input class="mz-cell mz-in" inputmode="numeric" data-set="${ i }" data-f="reps" value="${ k.reps || '' }" placeholder="${ esc( ( planRow && planRow.reps ) || ( prev ? prev.reps : '' ) ) }" aria-label="${ esc( sprintf( __( 'Set %d reps', 'mizan' ), n + 1 ) ) }"></td>` +
-				`<td><button class="mz-rirbtn" type="button" data-act="wk-rir" data-v="${ i }" aria-label="${ esc( sprintf( __( 'Set %d RIR', 'mizan' ), n + 1 ) ) }">${ rirBadge( k.rir ) }</button></td>` +
-				`<td><button class="nw-check" type="button" data-act="wk-set" data-v="${ i }" aria-label="${ esc( sprintf( __( 'Set %d done', 'mizan' ), n + 1 ) ) }">${ ic( 'check' ) }</button></td></tr>` +
+				`<tr class="${ k.done ? 'mz-done' : '' }${ i === curI ? ' mz-cur' : '' }${ k.warm ? ' mz-warm' : '' }"><td><button class="mz-setn" type="button" data-act="wk-warm" data-v="${ i }" title="${ esc( k.warm ? __( 'Warm-up. Click to make it a working set.', 'mizan' ) : __( 'Working set. Click to make it a warm-up.', 'mizan' ) ) }" aria-label="${ esc( label ) }">${ k.warm ? 'W' : num }</button></td><td class="mz-tgtc">${ prev ? esc( `${ showW( prev.kg, exId ) } ${ u } × ${ prev.reps }` ) : '—' }</td>` +
+				`<td><input class="mz-cell mz-in" inputmode="decimal" data-set="${ i }" data-f="kg" value="${ showW( k.kg, exId ) }" placeholder="${ prev ? showW( prev.kg, exId ) : u }" aria-label="${ esc( label + ', ' + u ) }"></td>` +
+				`<td><input class="mz-cell mz-in" inputmode="numeric" data-set="${ i }" data-f="reps" value="${ k.reps || '' }" placeholder="${ esc( ( planRow && planRow.reps ) || ( prev ? prev.reps : '' ) ) }" aria-label="${ esc( label + ', ' + __( 'reps', 'mizan' ) ) }"></td>` +
+				`<td><button class="mz-rirbtn" type="button" data-act="wk-rir" data-v="${ i }" aria-label="${ esc( label + ', RIR' ) }">${ rirBadge( k.rir ) }</button></td>` +
+				`<td><button class="nw-check" type="button" data-act="wk-set" data-v="${ i }" aria-label="${ esc( label + ', ' + __( 'done', 'mizan' ) ) }">${ ic( 'check' ) }</button></td></tr>` +
 				( ui.rirFor === i
 					? `<tr class="mz-rirpick"><td colspan="6"><div><span>${ esc( __( 'Reps left in the tank', 'mizan' ) ) }</span>${ [ 0, 1, 2, 3, 4, 5, 6 ].map( ( v ) => `<button type="button" data-act="wk-rirv" data-v="${ v }" aria-label="RIR ${ v }">${ rirBadge( v ) }</button>` ).join( '' ) }</div></td></tr>`
 					: '' )
@@ -137,11 +157,11 @@ function vSession() {
 		strip +
 		( exId
 			? `<section class="nw-panel mz-exp"><div class="mz-exh"><div><h2>${ esc( ex.name ) }</h2><p>${ esc(
-				sprintf( /* translators: 1: set number, 2: sets, 3: plan like "3 × 8–12". */ __( 'Set %1$d of %2$d', 'mizan' ), Math.min( doneN + 1, mine.length ), mine.length ) + ( planRow ? ` · ${ planRow.sets } × ${ planRow.reps }${ planRow.rir ? ' · RIR ' + String( planRow.rir ).split( ',' )[ 0 ] : '' }` : '' )
+				sprintf( /* translators: 1: set number, 2: sets, 3: plan like "3 × 8–12". */ __( 'Set %1$d of %2$d', 'mizan' ), Math.min( doneN + 1, workM.length ), workM.length ) + ( planRow ? ` · ${ planRow.sets } × ${ planRow.reps }${ planRow.rir ? ' · RIR ' + String( planRow.rir ).split( ',' )[ 0 ] : '' }` : '' )
 			) }</p></div><div class="mz-mtags">${ ( ex.muscles || [] ).map( muscTag ).join( '' ) }</div></div>` +
 			`<div class="mz-chips">${ btn( 'wk-info', __( 'Info', 'mizan' ), 'info', 'nw-sm', ` data-id="${ exId }"` ) }${ btn( 'wk-swap', __( 'Swap', 'mizan' ), 'swap', 'nw-sm' ) }${ btn( 'wk-history', __( 'History', 'mizan' ), 'clock-counter-clockwise', 'nw-sm', ` data-id="${ exId }"` ) }</div>` +
-			( nt ? `<div class="mz-gain">${ ic( 'trend-up', 18 ) }<div class="nw-grow"><small>${ esc( __( 'Next time', 'mizan' ) ) }</small><b>${ esc( nt.kg + ' kg' + ( nt.reps ? ' × ' + nt.reps : '' ) ) }</b></div><span>${ esc( nt.why ) }</span></div>` : '' ) +
-			`<table class="mz-sets mz-sets2"><thead><tr><th>${ esc( __( 'Set', 'mizan' ) ) }</th><th>${ esc( __( 'Last time', 'mizan' ) ) }</th><th>Kg</th><th>${ esc( __( 'Reps', 'mizan' ) ) }</th><th>RIR</th><th>${ ic( 'check', 14 ) }</th></tr></thead><tbody>${ rows }</tbody></table>` +
+			( nt ? `<div class="mz-gain">${ ic( 'trend-up', 18 ) }<div class="nw-grow"><small>${ esc( __( 'Next time', 'mizan' ) ) }</small><b>${ esc( showW( nt.kg, exId ) + ' ' + unitOf( exId ) + ( nt.reps ? ' × ' + nt.reps : '' ) ) }</b></div><span>${ esc( nt.why ) }</span></div>` : '' ) +
+			`<table class="mz-sets mz-sets2"><thead><tr><th>${ esc( __( 'Set', 'mizan' ) ) }</th><th>${ esc( __( 'Last time', 'mizan' ) ) }</th><th><button class="mz-unit" type="button" data-act="wk-unit" data-id="${ exId }" title="${ esc( __( 'Switch between kg and lb for this exercise', 'mizan' ) ) }"><b${ u === 'kg' ? ' class="nw-on"' : '' }>kg</b><b${ u === 'lb' ? ' class="nw-on"' : '' }>lb</b></button></th><th>${ esc( __( 'Reps', 'mizan' ) ) }</th><th>RIR</th><th>${ ic( 'check', 14 ) }</th></tr></thead><tbody>${ rows }</tbody></table>` +
 			`<div class="mz-exfoot">${ btn( 'wk-add-set', __( 'Add set', 'mizan' ), 'plus', 'nw-sm' ) }<span class="mz-rirkey">RIR ${ [ 0, 2, 4, 6 ].map( rirBadge ).join( '' ) }<span>${ esc( __( 'failure → easy', 'mizan' ) ) }</span></span></div></section>`
 			: empty( 'barbell', __( 'No exercises in this session', 'mizan' ), __( 'Add one with +, or add exercises to this day in Program.', 'mizan' ) ) );
 	return `<div class="nw-focus"><div class="nw-stack">${ left }</div><div class="nw-stack nw-side">${ right }</div></div>`;
@@ -149,14 +169,14 @@ function vSession() {
 
 function sessionSide( s ) {
 	const week = thisWeekSessions();
-	const vol = week.reduce( ( a, x ) => a + ( x.sets || [] ).filter( ( k ) => k.done ).reduce( ( b, k ) => b + ( Number( k.kg ) || 0 ) * ( Number( k.reps ) || 0 ), 0 ), 0 );
+	const vol = week.reduce( ( a, x ) => a + ( x.sets || [] ).filter( ( k ) => k.done && work( k ) ).reduce( ( b, k ) => b + ( Number( k.kg ) || 0 ) * ( Number( k.reps ) || 0 ), 0 ), 0 );
 	const upNext = s ? [ ...new Set( s.sets.map( ( k ) => k.exId ) ) ].slice( ui.exIdx + 1 ) : [];
 	// Personal records: best weight per exercise, most recent first.
 	const best = {};
 	sessions()
 		.slice()
 		.reverse()
-		.forEach( ( x ) => ( x.sets || [] ).filter( ( k ) => k.done && k.kg ).forEach( ( k ) => {
+		.forEach( ( x ) => ( x.sets || [] ).filter( ( k ) => k.done && k.kg && work( k ) ).forEach( ( k ) => {
 			if ( ! best[ k.exId ] || k.kg > best[ k.exId ].kg || ( k.kg === best[ k.exId ].kg && k.reps > best[ k.exId ].reps ) ) {
 				best[ k.exId ] = { kg: k.kg, reps: k.reps, date: x.date };
 			}
@@ -167,7 +187,7 @@ function sessionSide( s ) {
 			sprintf( /* translators: %d: minimum sessions. */ __( 'Minimum %d', 'mizan' ), setting( 'gymMin' ) || 3 )
 		) }</small></div><div class="nw-kpi"><span>${ esc( __( 'Volume', 'mizan' ) ) }</span><b>${ Math.round( vol ).toLocaleString() } kg</b><small>${ esc( __( 'kg × reps, done sets', 'mizan' ) ) }</small></div></div></section>` +
 		( s ? `<section><div class="nw-label">${ esc( __( 'Up next', 'mizan' ) ) }</div><div class="nw-list">${ upNext.length ? upNext.map( ( id ) => `<div class="nw-row">${ ic( 'barbell' ) }<span class="nw-grow">${ esc( exName( id ) ) }</span><span class="nw-due">${ s.sets.filter( ( k ) => k.exId === id ).length } ${ esc( __( 'sets', 'mizan' ) ) }</span></div>` ).join( '' ) : `<div class="nw-row">${ ic( 'check' ) }<span class="nw-grow">${ esc( __( 'Last exercise of the session', 'mizan' ) ) }</span></div>` }</div></section>` : '' ) +
-		`<section><div class="nw-label">${ esc( __( 'Personal records', 'mizan' ) ) }</div>${ prs.length ? `<div class="nw-list">${ prs.map( ( [ id, p ] ) => `<div class="nw-row"><span class="nw-badge nw-done">PR</span><span class="nw-grow">${ esc( exName( Number( id ) ) + ' · ' + p.kg + ' kg × ' + p.reps ) }</span><span class="nw-due">${ esc( fmt( p.date ) ) }</span></div>` ).join( '' ) }</div>` : `<div class="nw-empty">${ ic( 'trend-up' ) }${ esc( __( 'Your records appear after your first sessions.', 'mizan' ) ) }</div>` }</section>`
+		`<section><div class="nw-label">${ esc( __( 'Personal records', 'mizan' ) ) }</div>${ prs.length ? `<div class="nw-list">${ prs.map( ( [ id, p ] ) => `<div class="nw-row"><span class="nw-badge nw-done">PR</span><span class="nw-grow">${ esc( exName( Number( id ) ) + ' · ' + showW( p.kg, Number( id ) ) + ' ' + unitOf( Number( id ) ) + ' × ' + p.reps ) }</span><span class="nw-due">${ esc( fmt( p.date ) ) }</span></div>` ).join( '' ) }</div>` : `<div class="nw-empty">${ ic( 'trend-up' ) }${ esc( __( 'Your records appear after your first sessions.', 'mizan' ) ) }</div>` }</section>`
 	);
 }
 
@@ -249,7 +269,7 @@ export function updateSet( i, patch, now ) {
 	const next = Object.assign( {}, s, { sets } );
 	store().upsert( 'items', next );
 	clearTimeout( saveTimer );
-	const run = () => saveItem( 'session', s.id, { sets: sets.map( ( k ) => ( { exId: k.exId, kg: k.kg, reps: k.reps, rir: k.rir, done: k.done, at: k.at || 0 } ) ) } );
+	const run = () => saveItem( 'session', s.id, { sets: sets.map( ( k ) => ( { exId: k.exId, kg: k.kg, reps: k.reps, rir: k.rir, done: k.done, warm: !! k.warm, at: k.at || 0 } ) ) } );
 	if ( now ) {
 		run();
 	} else {
@@ -267,7 +287,7 @@ export function toggleSet( i ) {
 	const reps = document.querySelector( `[data-set="${ i }"][data-f="reps"]` );
 	const patch = { done: ! k.done, at: Date.now() };
 	if ( row ) {
-		patch.kg = Number( row.value || row.placeholder ) || 0;
+		patch.kg = toKg( row.value || row.placeholder, k.exId );
 	}
 	if ( reps ) {
 		patch.reps = Number( reps.value || String( reps.placeholder ).split( /[–-]/ )[ 0 ] ) || 0;
@@ -279,6 +299,15 @@ export function toggleSet( i ) {
 }
 
 export const setRir = ( i, v ) => updateSet( i, { rir: v }, true );
+export const toggleWarm = ( i ) => {
+	const s = activeSession();
+	return s && s.sets[ i ] && updateSet( i, { warm: ! s.sets[ i ].warm }, true );
+};
+/** Switch one exercise between kg and lb; stored weights stay in kg. */
+export const toggleUnit = ( exId ) => {
+	const e = item( exId );
+	return e && saveItem( 'exercise', exId, { unit: unitOf( exId ) === 'lb' ? 'kg' : 'lb' } );
+};
 
 export function addSet() {
 	const s = activeSession();
@@ -393,7 +422,7 @@ export function exerciseHistory( exId ) {
 	const rows = sessions()
 		.filter( ( s ) => ( s.sets || [] ).some( ( k ) => k.exId === exId && k.done ) )
 		.slice( 0, 12 )
-		.map( ( s ) => `<div class="nw-row"><span class="nw-due">${ esc( fmt( s.date ) ) }</span><span class="nw-grow">${ esc( s.sets.filter( ( k ) => k.exId === exId && k.done ).map( ( k ) => `${ k.kg }×${ k.reps }` ).join( ' · ' ) ) }</span></div>` )
+		.map( ( s ) => `<div class="nw-row"><span class="nw-due">${ esc( fmt( s.date ) ) }</span><span class="nw-grow">${ esc( s.sets.filter( ( k ) => k.exId === exId && k.done ).map( ( k ) => `${ k.warm ? 'W ' : '' }${ showW( k.kg, exId ) }×${ k.reps }` ).join( ' · ' ) + ' ' + unitOf( exId ) ) }</span></div>` )
 		.join( '' );
 	openDialog( exName( exId ), ( rows ? `<div class="nw-list">${ rows }</div>` : `<div class="nw-empty">${ esc( __( 'No sets logged yet.', 'mizan' ) ) }</div>` ) + `<div class="nw-dlg-actions"><span class="nw-sp"></span><button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Close', 'mizan' ) ) }</button></div>`, async () => true );
 }
