@@ -11,7 +11,7 @@ import { ic } from '../lib/icons.js';
 import { __, sprintf } from '../lib/i18n.js';
 import { esc } from '../lib/format.js';
 import { toast } from '../lib/ui.js';
-import { items, tasks, setting, iso, parse, fmt, area } from './model.js';
+import { items, tasks, setting, iso, parse, fmt, area, gymGoal } from './model.js';
 import { saveItem, deleteItem } from './actions.js';
 import { openForm } from './form.js';
 import { weekStart, sessions, weights } from './health.js';
@@ -107,7 +107,7 @@ export function copyForClaude() {
 	const s = weekStats( ui.back );
 	const lines = [
 		`Mizan · weekly data · ${ s.key } (${ iso( s.from ) } to ${ iso( s.to ) })`,
-		`Gym sessions: ${ s.gym } (minimum ${ s.gymMin }, goal ${ setting( 'gymGoal' ) || 5 })`,
+		`Gym sessions: ${ s.gym } (minimum ${ s.gymMin }, goal ${ gymGoal() })`,
 		`Weight: ${ s.weight !== null ? s.weight.toFixed( 1 ) + ' kg average' : 'no entries' }${ s.weightPrev !== null && s.weight !== null ? ` (last week ${ s.weightPrev.toFixed( 1 ) })` : '' }, ${ s.weighIns } weigh-ins`,
 		`Tasks done: ${ s.done }${ s.doneTitles.length ? ' — ' + s.doneTitles.join( '; ' ) : '' }`,
 		`Still in Now: ${ s.open.join( '; ' ) || 'none' }`,

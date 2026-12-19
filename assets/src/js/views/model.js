@@ -136,3 +136,6 @@ export function prio( k ) {
 
 export const checkBtn = ( t ) =>
 	`<button class="nw-check" type="button" data-act="done" data-id="${ t.id }" aria-label="${ esc( sprintf( /* translators: %s: task title. */ __( 'Mark %s done', 'mizan' ), t.title ) ) }">${ ic( 'check' ) }</button>`;
+
+/** Weekly gym goal: the training days in the program (owner, 2026-12-19), else the setting. */
+export const gymGoal = () => items( 'day' ).filter( ( d ) => ! d.rest ).length || Number( setting( 'gymGoal' ) ) || 5;

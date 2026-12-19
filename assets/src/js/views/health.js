@@ -7,7 +7,7 @@ import { ic, icf } from '../lib/icons.js';
 import { __, sprintf } from '../lib/i18n.js';
 import { esc, clock, dayStart } from '../lib/format.js';
 import { toast } from '../lib/ui.js';
-import { store, items, item, setting, todayISO, iso, parse, fmt, cpair } from './model.js';
+import { store, items, item, setting, todayISO, iso, parse, fmt, cpair, gymGoal } from './model.js';
 import { saveItem, deleteItem, saveSettings, moveItem } from './actions.js';
 import { openForm } from './form.js';
 import { openDialog, closeDialog } from './dialog.js';
@@ -186,7 +186,7 @@ function sessionSide( s ) {
 		} ) );
 	const prs = Object.entries( best ).sort( ( a, b ) => ( b[ 1 ].date > a[ 1 ].date ? 1 : -1 ) ).slice( 0, 4 );
 	return (
-		`<section><div class="nw-label">${ esc( __( 'This week', 'mizan' ) ) }</div><div class="nw-kpis" style="margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))"><div class="nw-kpi"><span>${ esc( __( 'Sessions', 'mizan' ) ) }</span><b>${ week.length } / ${ setting( 'gymGoal' ) || 5 }</b><small>${ esc(
+		`<section><div class="nw-label">${ esc( __( 'This week', 'mizan' ) ) }</div><div class="nw-kpis" style="margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))"><div class="nw-kpi"><span>${ esc( __( 'Sessions', 'mizan' ) ) }</span><b>${ week.length } / ${ gymGoal() }</b><small>${ esc(
 			sprintf( /* translators: %d: minimum sessions. */ __( 'Minimum %d', 'mizan' ), setting( 'gymMin' ) || 3 )
 		) }</small></div><div class="nw-kpi"><span>${ esc( __( 'Volume', 'mizan' ) ) }</span><b>${ Math.round( vol ).toLocaleString() } kg</b><small>${ esc( __( 'kg × reps, done sets', 'mizan' ) ) }</small></div></div></section>` +
 		( week.length ? `<section><div class="nw-label">${ esc( __( 'Sessions this week', 'mizan' ) ) }<span class="nw-n">${ week.length }</span></div><div class="nw-list">${ week
