@@ -199,6 +199,8 @@ function onMore( act, el, id, v ) {
 		} ),
 		'wk-set': () => H.toggleSet( Number( v ) ),
 		'wk-warm': () => H.toggleWarm( Number( v ) ),
+		'wk-del': () => H.deleteSession( id ),
+		'wk-discard': () => H.deleteSession( H.activeSessionId() ),
 		'wk-unit': () => H.toggleUnit( id ),
 		'wk-rir': () => re( () => ( H.ui.rirFor = H.ui.rirFor === Number( v ) ? null : Number( v ) ) ),
 		'wk-rirv': () => {

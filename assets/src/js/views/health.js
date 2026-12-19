@@ -43,6 +43,7 @@ const days = () => items( 'day' );
 const sessions = () => items( 'session' ).sort( ( a, b ) => ( b.started || 0 ) - ( a.started || 0 ) );
 const activeSession = () => sessions().find( ( s ) => ! s.finished && s.date === todayISO() ) || null;
 export const activeSessionSets = () => ( activeSession() || {} ).sets;
+export const activeSessionId = () => ( activeSession() || {} ).id;
 const weekStart = ( d = new Date() ) => {
 	const x = new Date( d );
 	x.setHours( 0, 0, 0, 0 );
@@ -67,6 +68,8 @@ export const showW = ( kg, exId ) => ( ! kg ? '' : unitOf( exId ) === 'lb' ? tri
 /** A typed value in the exercise's unit, back to kg. */
 export const toKg = ( v, exId ) => ( unitOf( exId ) === 'lb' ? Math.round( ( Number( v ) || 0 ) * LB * 100 ) / 100 : Number( v ) || 0 );
 const work = ( k ) => ! k.warm;
+/** "40 kg × 8", or "8 reps" when no weight was logged. */
+const setTxt = ( kg, reps, exId ) => ( kg ? `${ showW( kg, exId ) } ${ unitOf( exId ) } × ${ reps }` : sprintf( __( '%s reps', 'mizan' ), reps ) );
 
 /** Next time: if every set reached the top of the rep range with RIR ≥ 2, add 2.5 kg. */
 function nextTime( exId, planRow ) {
@@ -136,7 +139,7 @@ function vSession() {
 			const prev = k.warm ? null : last[ num - 1 ];
 			const label = k.warm ? __( 'Warm-up', 'mizan' ) : sprintf( __( 'Set %d', 'mizan' ), num );
 			return (
-				`<tr class="${ k.done ? 'mz-done' : '' }${ i === curI ? ' mz-cur' : '' }${ k.warm ? ' mz-warm' : '' }"><td><button class="mz-setn" type="button" data-act="wk-warm" data-v="${ i }" title="${ esc( k.warm ? __( 'Warm-up. Click to make it a working set.', 'mizan' ) : __( 'Working set. Click to make it a warm-up.', 'mizan' ) ) }" aria-label="${ esc( label ) }">${ k.warm ? 'W' : num }</button></td><td class="mz-tgtc">${ prev ? esc( `${ showW( prev.kg, exId ) } ${ u } × ${ prev.reps }` ) : '—' }</td>` +
+				`<tr class="${ k.done ? 'mz-done' : '' }${ i === curI ? ' mz-cur' : '' }${ k.warm ? ' mz-warm' : '' }"><td><button class="mz-setn" type="button" data-act="wk-warm" data-v="${ i }" title="${ esc( k.warm ? __( 'Warm-up. Click to make it a working set.', 'mizan' ) : __( 'Working set. Click to make it a warm-up.', 'mizan' ) ) }" aria-label="${ esc( label ) }">${ k.warm ? 'W' : num }</button></td><td class="mz-tgtc">${ prev ? esc( setTxt( prev.kg, prev.reps, exId ) ) : '—' }</td>` +
 				`<td><input class="mz-cell mz-in" inputmode="decimal" data-set="${ i }" data-f="kg" value="${ showW( k.kg, exId ) }" placeholder="${ prev ? showW( prev.kg, exId ) : u }" aria-label="${ esc( label + ', ' + u ) }"></td>` +
 				`<td><input class="mz-cell mz-in" inputmode="numeric" data-set="${ i }" data-f="reps" value="${ k.reps || '' }" placeholder="${ esc( ( planRow && planRow.reps ) || ( prev ? prev.reps : '' ) ) }" aria-label="${ esc( label + ', ' + __( 'reps', 'mizan' ) ) }"></td>` +
 				`<td><button class="mz-rirbtn" type="button" data-act="wk-rir" data-v="${ i }" aria-label="${ esc( label + ', RIR' ) }">${ rirBadge( k.rir ) }</button></td>` +
@@ -152,7 +155,7 @@ function vSession() {
 		`<div class="nw-panel mz-sbar"><div class="mz-sb"><small>${ esc( __( 'Session', 'mizan' ) ) }</small><b class="nw-tnum" data-since="${ s.started }">${ clock( Date.now() - s.started ) }</b></div>` +
 		`<div class="mz-sb"><small>${ esc( __( 'Rest', 'mizan' ) ) }</small><b class="nw-tnum mz-rest">${ ic( 'timer', 16 ) }<span${ lastDone ? ` data-since="${ lastDone }"` : '' }>${ lastDone ? clock( Date.now() - lastDone ) : '0:00' }</span></b></div>` +
 		`<div class="mz-sb mz-sbg"><small>${ esc( sprintf( /* translators: 1: day, 2: sets done, 3: all sets. */ __( '%1$s · %2$d of %3$d sets', 'mizan' ), s.name, allDone, total ) ) }</small><div class="nw-pbar"><i style="width:${ total ? Math.round( ( 100 * allDone ) / total ) : 0 }%"></i></div></div>` +
-		btn( 'wk-finish', __( 'Finish', 'mizan' ), 'flag-banner', 'nw-primary' ) +
+		`<div class="mz-sbacts">${ btn( 'wk-discard', __( 'Discard', 'mizan' ), 'trash', 'nw-ghost', ` title="${ esc( __( 'Delete this session without saving it', 'mizan' ) ) }"` ) }${ btn( 'wk-finish', __( 'Finish', 'mizan' ), 'flag-banner', 'nw-primary' ) }</div>` +
 		`</div>` +
 		strip +
 		( exId
@@ -160,7 +163,7 @@ function vSession() {
 				sprintf( /* translators: 1: set number, 2: sets, 3: plan like "3 × 8–12". */ __( 'Set %1$d of %2$d', 'mizan' ), Math.min( doneN + 1, workM.length ), workM.length ) + ( planRow ? ` · ${ planRow.sets } × ${ planRow.reps }${ planRow.rir ? ' · RIR ' + String( planRow.rir ).split( ',' )[ 0 ] : '' }` : '' )
 			) }</p></div><div class="mz-mtags">${ ( ex.muscles || [] ).map( muscTag ).join( '' ) }</div></div>` +
 			`<div class="mz-chips">${ btn( 'wk-info', __( 'Info', 'mizan' ), 'info', 'nw-sm', ` data-id="${ exId }"` ) }${ btn( 'wk-swap', __( 'Swap', 'mizan' ), 'swap', 'nw-sm' ) }${ btn( 'wk-history', __( 'History', 'mizan' ), 'clock-counter-clockwise', 'nw-sm', ` data-id="${ exId }"` ) }</div>` +
-			( nt ? `<div class="mz-gain">${ ic( 'trend-up', 18 ) }<div class="nw-grow"><small>${ esc( __( 'Next time', 'mizan' ) ) }</small><b>${ esc( showW( nt.kg, exId ) + ' ' + unitOf( exId ) + ( nt.reps ? ' × ' + nt.reps : '' ) ) }</b></div><span>${ esc( nt.why ) }</span></div>` : '' ) +
+			( nt && nt.kg ? `<div class="mz-gain">${ ic( 'trend-up', 18 ) }<div class="nw-grow"><small>${ esc( __( 'Next time', 'mizan' ) ) }</small><b>${ esc( showW( nt.kg, exId ) + ' ' + unitOf( exId ) + ( nt.reps ? ' × ' + nt.reps : '' ) ) }</b></div><span>${ esc( nt.why ) }</span></div>` : '' ) +
 			`<table class="mz-sets mz-sets2"><thead><tr><th>${ esc( __( 'Set', 'mizan' ) ) }</th><th>${ esc( __( 'Last time', 'mizan' ) ) }</th><th><button class="mz-unit" type="button" data-act="wk-unit" data-id="${ exId }" title="${ esc( __( 'Switch between kg and lb for this exercise', 'mizan' ) ) }"><b${ u === 'kg' ? ' class="nw-on"' : '' }>kg</b><b${ u === 'lb' ? ' class="nw-on"' : '' }>lb</b></button></th><th>${ esc( __( 'Reps', 'mizan' ) ) }</th><th>RIR</th><th>${ ic( 'check', 14 ) }</th></tr></thead><tbody>${ rows }</tbody></table>` +
 			`<div class="mz-exfoot">${ btn( 'wk-add-set', __( 'Add set', 'mizan' ), 'plus', 'nw-sm' ) }<span class="mz-rirkey">RIR ${ [ 0, 2, 4, 6 ].map( rirBadge ).join( '' ) }<span>${ esc( __( 'failure → easy', 'mizan' ) ) }</span></span></div></section>`
 			: empty( 'barbell', __( 'No exercises in this session', 'mizan' ), __( 'Add one with +, or add exercises to this day in Program.', 'mizan' ) ) );
@@ -186,8 +189,11 @@ function sessionSide( s ) {
 		`<section><div class="nw-label">${ esc( __( 'This week', 'mizan' ) ) }</div><div class="nw-kpis" style="margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))"><div class="nw-kpi"><span>${ esc( __( 'Sessions', 'mizan' ) ) }</span><b>${ week.length } / ${ setting( 'gymGoal' ) || 5 }</b><small>${ esc(
 			sprintf( /* translators: %d: minimum sessions. */ __( 'Minimum %d', 'mizan' ), setting( 'gymMin' ) || 3 )
 		) }</small></div><div class="nw-kpi"><span>${ esc( __( 'Volume', 'mizan' ) ) }</span><b>${ Math.round( vol ).toLocaleString() } kg</b><small>${ esc( __( 'kg × reps, done sets', 'mizan' ) ) }</small></div></div></section>` +
+		( week.length ? `<section><div class="nw-label">${ esc( __( 'Sessions this week', 'mizan' ) ) }<span class="nw-n">${ week.length }</span></div><div class="nw-list">${ week
+			.map( ( x ) => `<div class="nw-row mz-sesrow"><span class="nw-due">${ esc( fmt( x.date ) ) }</span><span class="nw-grow">${ esc( x.name ) }</span><span class="mz-sesn">${ esc( sprintf( __( '%d sets', 'mizan' ), ( x.sets || [] ).filter( ( k ) => k.done && work( k ) ).length ) ) }</span><button class="nw-iconbtn" type="button" data-act="wk-del" data-id="${ x.id }" aria-label="${ esc( sprintf( __( 'Delete the session of %s', 'mizan' ), fmt( x.date ) ) ) }">${ ic( 'trash', 15 ) }</button></div>` )
+			.join( '' ) }</div></section>` : '' ) +
 		( s ? `<section><div class="nw-label">${ esc( __( 'Up next', 'mizan' ) ) }</div><div class="nw-list">${ upNext.length ? upNext.map( ( id ) => `<div class="nw-row">${ ic( 'barbell' ) }<span class="nw-grow">${ esc( exName( id ) ) }</span><span class="nw-due">${ s.sets.filter( ( k ) => k.exId === id ).length } ${ esc( __( 'sets', 'mizan' ) ) }</span></div>` ).join( '' ) : `<div class="nw-row">${ ic( 'check' ) }<span class="nw-grow">${ esc( __( 'Last exercise of the session', 'mizan' ) ) }</span></div>` }</div></section>` : '' ) +
-		`<section><div class="nw-label">${ esc( __( 'Personal records', 'mizan' ) ) }</div>${ prs.length ? `<div class="nw-list">${ prs.map( ( [ id, p ] ) => `<div class="nw-row"><span class="nw-badge nw-done">PR</span><span class="nw-grow">${ esc( exName( Number( id ) ) + ' · ' + showW( p.kg, Number( id ) ) + ' ' + unitOf( Number( id ) ) + ' × ' + p.reps ) }</span><span class="nw-due">${ esc( fmt( p.date ) ) }</span></div>` ).join( '' ) }</div>` : `<div class="nw-empty">${ ic( 'trend-up' ) }${ esc( __( 'Your records appear after your first sessions.', 'mizan' ) ) }</div>` }</section>`
+		`<section><div class="nw-label">${ esc( __( 'Personal records', 'mizan' ) ) }</div>${ prs.length ? `<div class="nw-list">${ prs.map( ( [ id, p ] ) => `<div class="nw-row"><span class="nw-badge nw-done">PR</span><span class="nw-grow">${ esc( exName( Number( id ) ) + ' · ' + setTxt( p.kg, p.reps, Number( id ) ) ) }</span><span class="nw-due">${ esc( fmt( p.date ) ) }</span></div>` ).join( '' ) }</div>` : `<div class="nw-empty">${ ic( 'trend-up' ) }${ esc( __( 'Your records appear after your first sessions.', 'mizan' ) ) }</div>` }</section>`
 	);
 }
 
@@ -922,4 +928,22 @@ export function editGrocery( id ) {
 		save: ( v ) => saveItem( 'grocery', id, v ),
 		remove: () => deleteItem( id, __( 'Deleted.', 'mizan' ) ),
 	} );
+}
+
+/** Delete a session after a confirm: the running one (Discard) or a past one. */
+export function deleteSession( id ) {
+	const x = item( id );
+	if ( ! x ) {
+		return;
+	}
+	const live = ! x.finished;
+	openDialog(
+		live ? __( 'Discard this session?', 'mizan' ) : __( 'Delete this session?', 'mizan' ),
+		`<p class="mz-tgt">${ esc( sprintf( /* translators: 1: day name, 2: date. */ __( '%1$s, %2$s. Its sets are deleted and it no longer counts in your week, volume or records. This cannot be undone.', 'mizan' ), x.name, fmt( x.date ) ) ) }</p>` +
+			`<div class="nw-dlg-actions"><span class="nw-sp"></span><button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Cancel', 'mizan' ) ) }</button><button class="nw-btn nw-danger" type="submit" value="save">${ ic( 'trash', 15 ) }${ esc( live ? __( 'Discard', 'mizan' ) : __( 'Delete', 'mizan' ) ) }</button></div>`,
+		async () => {
+			await deleteItem( id, live ? __( 'Session discarded.', 'mizan' ) : __( 'Session deleted.', 'mizan' ) );
+			return true;
+		}
+	);
 }
