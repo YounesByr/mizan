@@ -3,7 +3,7 @@
  * Plugin Name:       Mizan
  * Plugin URI:        https://github.com/YounesByr/mizan
  * Description:       A personal life organizer: three things a day, an inbox, a board, goals across seven life areas, health, money and a weekly review.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Younes Byr
@@ -25,7 +25,7 @@ if ( version_compare( PHP_VERSION, '8.1', '<' ) ) {
 	return;
 }
 
-define( 'MIZAN_VERSION', '1.1.0' );
+define( 'MIZAN_VERSION', '1.2.0' );
 define( 'MIZAN_FILE', __FILE__ );
 define( 'MIZAN_PATH', plugin_dir_path( __FILE__ ) );
 define( 'MIZAN_URL', plugin_dir_url( __FILE__ ) );

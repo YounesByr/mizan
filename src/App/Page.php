@@ -48,6 +48,8 @@ final class Page {
 			'adminUrl' => esc_url_raw( admin_url() ),
 			'locale'   => str_replace( '_', '-', determine_locale() ),
 			'version'  => MIZAN_VERSION,
+			'swUrl'    => get_option( 'permalink_structure' ) ? esc_url_raw( Route::file_url( 'sw.js' ) ) : '',
+			'loadedAt' => time() * 1000,
 			'sync'     => $response->is_error() ? null : $response->get_data(),
 		);
 	}

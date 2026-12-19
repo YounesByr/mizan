@@ -19,6 +19,9 @@ const VIEWS = () => [
 	{ key: 'review', label: __( 'Review', 'mizan' ), icon: 'chart-bar' },
 ];
 
+export const BAR = [ 'today', 'inbox', 'health', 'money' ];
+export const MORE = () => VIEWS().filter( ( v ) => ! BAR.includes( v.key ) );
+
 const readTheme = () => {
 	try {
 		return window.localStorage.getItem( 'mz.theme' ) || '';
@@ -59,6 +62,15 @@ export default function shell() {
 			window.addEventListener( 'scroll', () => {
 				this.stuck = window.scrollY > 4;
 			}, { passive: true } );
+		},
+
+		/** Phone bar (1.2.0): the views logged on the go; the rest sit under More. */
+		bnViews() {
+			return this.views.filter( ( v ) => BAR.includes( v.key ) );
+		},
+
+		moreOn() {
+			return ! BAR.includes( this.$store.mz.view );
 		},
 
 		inboxCount() {

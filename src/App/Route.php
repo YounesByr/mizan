@@ -48,7 +48,11 @@ final class Route {
 	 */
 	public static function add_rewrite_rule(): void {
 		add_rewrite_rule( '^' . self::SLUG . '/?$', 'index.php?' . self::QUERY_VAR . '=1', 'top' );
-		if ( get_option( self::FLUSH_OPTION ) ) {
+		// PWA (1.2.0): the service worker must live under /mizan/ to control it.
+		add_rewrite_rule( '^' . self::SLUG . '/sw\.js$', 'index.php?' . self::QUERY_VAR . '=sw', 'top' );
+		add_rewrite_rule( '^' . self::SLUG . '/manifest\.webmanifest$', 'index.php?' . self::QUERY_VAR . '=manifest', 'top' );
+		if ( get_option( self::FLUSH_OPTION ) || '3' !== get_option( 'mizan_rewrite_v' ) ) {
+			update_option( 'mizan_rewrite_v', '3', false );
 			delete_option( self::FLUSH_OPTION );
 			flush_rewrite_rules( false );
 		}
@@ -66,6 +70,15 @@ final class Route {
 	}
 
 	/**
+	 * URL of a file under the app path (sw.js, manifest.webmanifest).
+	 *
+	 * @param string $file File name.
+	 */
+	public static function file_url( string $file ): string {
+		return home_url( '/' . self::SLUG . '/' . $file );
+	}
+
+	/**
 	 * The app's URL, with or without pretty permalinks.
 	 */
 	public static function url(): string {
@@ -79,8 +92,13 @@ final class Route {
 	 * Render the app instead of the theme when /mizan is requested.
 	 */
 	public static function maybe_render(): void {
-		if ( '' === (string) get_query_var( self::QUERY_VAR ) ) {
+		$var = (string) get_query_var( self::QUERY_VAR );
+		if ( '' === $var ) {
 			return;
+		}
+		if ( 'sw' === $var || 'manifest' === $var ) {
+			Pwa::serve( $var );
+			exit;
 		}
 		nocache_headers();
 		if ( ! is_user_logged_in() ) {

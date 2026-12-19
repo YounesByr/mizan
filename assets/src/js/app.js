@@ -25,3 +25,15 @@ Alpine.data( 'mzApp', () => shell() );
 window.Alpine = Alpine;
 Alpine.start();
 requestAnimationFrame( () => mountViews() );
+
+// PWA (1.2.0): the service worker caches static files only (see assets/pwa/sw.js).
+if ( boot.swUrl && 'serviceWorker' in navigator && window.isSecureContext ) {
+	window.addEventListener( 'load', () => navigator.serviceWorker.register( boot.swUrl, { scope: new URL( boot.swUrl ).pathname.replace( /sw\.js$/, '' ) } ).catch( () => {} ) );
+}
+// An installed app can stay open for days; the login nonce lasts about a day.
+// Coming back after 10 hours, reload to get a fresh one (and fresh data).
+document.addEventListener( 'visibilitychange', () => {
+	if ( document.visibilityState === 'visible' && boot.loadedAt && Date.now() - boot.loadedAt > 10 * 3600 * 1000 ) {
+		window.location.reload();
+	}
+} );

@@ -13,7 +13,8 @@ import { enhance, openSelectBox } from './select.js';
 import { mountDialog } from './dialog.js';
 import { bind, store, task } from './model.js';
 import { markDone, setStatus, capture, write, keepTask, resync } from './actions.js';
-import { openDialog } from './dialog.js';
+import { openDialog, closeDialog } from './dialog.js';
+import { MORE } from '../shell.js';
 import { post } from '../lib/api.js';
 import { ic } from '../lib/icons.js';
 import { esc } from '../lib/format.js';
@@ -400,7 +401,53 @@ async function runExport() {
 	exporting = false;
 }
 
+/* Phone: the More sheet (1.2.0) holds the views not in the bottom bar, plus
+ * Import, Export, WordPress and, where the browser offers it, Install. */
+let installPrompt = null;
+window.addEventListener( 'beforeinstallprompt', ( e ) => {
+	e.preventDefault();
+	installPrompt = e;
+} );
+const standalone = () => window.matchMedia( '(display-mode: standalone)' ).matches || window.navigator.standalone === true;
+const isIos = () => /iphone|ipad|ipod/i.test( navigator.userAgent ) || ( navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 );
+
+function openMore() {
+	const cur = Alpine.store( 'mz' ).view;
+	const link = ( v ) => `<a class="nw-row mz-more-row${ v.key === cur ? ' nw-on' : '' }" href="#${ v.key }" data-close>${ ic( v.icon, 20 ) }<span class="nw-grow">${ esc( v.label ) }</span>${ ic( 'caret-right', 16 ) }</a>`;
+	const act = ( ev, label, icon ) => `<button class="nw-row mz-more-row" type="button" data-more="${ ev }">${ ic( icon, 20 ) }<span class="nw-grow">${ esc( label ) }</span></button>`;
+	const install = standalone()
+		? ''
+		: installPrompt
+			? act( 'install', __( 'Install Mizan on this device', 'mizan' ), 'device-mobile' )
+			: isIos()
+				? `<div class="mz-more-tip">${ ic( 'device-mobile', 20 ) }<span>${ esc( __( 'To install Mizan: tap Share in Safari, then “Add to Home Screen”.', 'mizan' ) ) }</span></div>`
+				: '';
+	openDialog(
+		__( 'More', 'mizan' ),
+		`<div class="nw-list mz-more">${ MORE().map( link ).join( '' ) }</div>` +
+			`<div class="nw-list mz-more">${ act( 'import', __( 'Import', 'mizan' ), 'upload-simple' ) }${ act( 'export', __( 'Export (backup)', 'mizan' ), 'download-simple' ) }<a class="nw-row mz-more-row" href="${ esc( window.mizan.adminUrl ) }">${ ic( 'arrow-square-out', 20 ) }<span class="nw-grow">WordPress</span></a></div>` +
+			install,
+		async () => true
+	);
+	const form = document.getElementById( 'nw-dlg-form' );
+	form.querySelectorAll( '[data-close]' ).forEach( ( a ) => a.addEventListener( 'click', () => closeDialog() ) );
+	form.querySelectorAll( '[data-more]' ).forEach( ( b ) =>
+		b.addEventListener( 'click', async () => {
+			const what = b.dataset.more;
+			closeDialog();
+			if ( what === 'install' && installPrompt ) {
+				installPrompt.prompt();
+				await installPrompt.userChoice;
+				installPrompt = null;
+			} else {
+				window.dispatchEvent( new CustomEvent( 'mz:' + what ) );
+			}
+		} )
+	);
+}
+
 export function mountViews() {
+	window.addEventListener( 'mz:more', openMore );
 	window.addEventListener( 'mz:import', openImport );
 	window.addEventListener( 'mz:export', runExport );
 	main = document.getElementById( 'nw-main' );
