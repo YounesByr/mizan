@@ -168,7 +168,7 @@ a.mz-inbox-nudge:hover { border-color: var(--nw-line-strong); }
 
 /* Meals: one row per meal slot (label · photo · name + macros), tinted by slot */
 .mz-plan { display: grid; gap: 10px; }
-.mz-slot { display: grid; grid-template-columns: 40px minmax(0, 2fr) minmax(0, 3fr); gap: 10px; min-height: 132px; }
+.mz-slot { display: grid; grid-template-columns: 30px minmax(0, 2fr) minmax(0, 3fr); gap: 10px; min-height: 132px; }
 .mz-slot > * { border-radius: 10px; background: color-mix(in srgb, var(--nw-c) 16%, var(--nw-surface)); }
 .mz-slab { display: grid; place-items: center; }
 .mz-slab span { writing-mode: vertical-rl; transform: rotate(180deg); font: 700 12px/1 var(--nw-font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--nw-ci); }
@@ -210,7 +210,7 @@ a.mz-inbox-nudge:hover { border-color: var(--nw-line-strong); }
 /* Body has no second switch after the tabs, so it takes the same 22px itself. */
 .mz-htabs + .nw-focus { margin-top: 22px; }
 .mz-week { padding: 14px; overflow-x: auto; }
-.mz-wk-grid { display: grid; grid-template-columns: 40px repeat(7, minmax(108px, 1fr)); gap: 8px; min-width: 860px; }
+.mz-wk-grid { display: grid; grid-template-columns: 30px repeat(7, minmax(108px, 1fr)); gap: 8px; min-width: 860px; }
 .mz-wk-day { display: grid; justify-items: center; gap: 3px; padding: 6px 0 4px; border-radius: 9px; }
 .mz-wk-day b { font: 700 13px/1 var(--nw-font-head); }
 .mz-wk-day span { font: 500 12px/1 var(--nw-font-body); color: var(--nw-faint); }
@@ -253,7 +253,7 @@ a.mz-inbox-nudge:hover { border-color: var(--nw-line-strong); }
 @media (max-width: 900px) { .mz-plan4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mz-day .mz-macros { grid-template-columns: 1fr; } .mz-day .mz-macros .mz-rings { grid-column: 1; grid-row: auto; margin-top: 18px; } }
 /* Today's meals: original rows (label · photo · info), two per line */
 .mz-plan2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.mz-plan2 .mz-slot { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.3fr); min-height: 150px; }
+.mz-plan2 .mz-slot { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.3fr); min-height: 150px; }
 @media (max-width: 900px) { .mz-plan2 { grid-template-columns: 1fr; } }
 
 /* ---- Workout: session logger (inspired by set-by-set trackers) ---- */
