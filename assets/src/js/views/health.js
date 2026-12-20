@@ -17,7 +17,6 @@ export const ui = { tab: 'workout', wk: 'session', exIdx: 0, progDay: 0, rirFor:
 
 const RIRC = [ 'red', 'red', 'amber', 'amber', 'emerald', 'emerald', 'blue' ];
 export const rirBadge = ( v ) => ( v === null || v === undefined || v === '' ? '<span class="mz-rir mz-rir-x">–</span>' : `<span class="mz-rir" style="--nw-c:var(--nw-c-${ RIRC[ Math.min( Number( v ), 6 ) ] })">${ Number( v ) >= 6 ? '6+' : Number( v ) }</span>` );
-const muscTag = ( m ) => `<span class="mz-mtag">${ esc( m ) }</span>`;
 const seg = ( name, list, current, cls = '' ) =>
 	`<div class="nw-tabs nw-seg${ cls ? ' ' + cls : '' }" role="tablist"><span class="nw-ind" aria-hidden="true"></span>${ list
 		.map( ( [ k, l, i ] ) => `<button class="nw-tab${ current === k ? ' nw-on' : '' }" type="button" role="tab" aria-selected="${ current === k }" data-act="${ name }" data-v="${ k }">${ i ? ( current === k ? icf( i, 16 ) : ic( i, 16 ) ) : '' }${ esc( l ) }</button>` )
@@ -235,7 +234,7 @@ export function programBody() {
 				.map( ( r, i ) => {
 					const e = item( r.exId ) || { name: exName( r.exId ), muscles: [] };
 					const rir = String( r.rir || '2,2,2,1' ).split( ',' ).map( ( x ) => x.trim() );
-					return `<article class="nw-panel mz-pexi"><header><span class="mz-pxi">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'image', 20 ) }</span><div class="nw-grow"><b>${ esc( e.name ) }</b><div class="mz-mtags">${ ( e.muscles || [] ).map( muscTag ).join( '' ) }</div></div><button class="nw-iconbtn nw-sqbtn" type="button" data-act="wk-plan-edit" data-v="${ i }" aria-label="${ esc(
+					return `<article class="nw-panel mz-pexi"><header><span class="mz-pxi">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'image', 20 ) }</span><div class="nw-grow"><b>${ esc( e.name ) }</b></div><button class="nw-iconbtn nw-sqbtn" type="button" data-act="wk-plan-edit" data-v="${ i }" aria-label="${ esc(
 						sprintf( __( 'Edit %s', 'mizan' ), e.name )
 					) }">${ ic( 'dots-three-vertical', 16 ) }</button></header><div class="mz-weeks">${ [ 0, 1, 2, 3 ]
 						.map( ( w ) => `<div class="mz-week1"><b>${ esc( sprintf( __( 'Week %d', 'mizan' ), w + 1 ) ) }</b>${ Array.from( { length: r.sets || 3 }, ( _, k ) => `<div class="mz-wset"><span class="mz-setn">${ k + 1 }</span><span>${ esc( ( r.reps || '8–12' ) + ' ' + __( 'reps', 'mizan' ) ) }</span>${ rirBadge( rir[ w ] ?? rir[ rir.length - 1 ] ) }</div>` ).join( '' ) }</div>` )

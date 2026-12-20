@@ -315,7 +315,7 @@ input.mz-cell::placeholder { color: var(--nw-faint); }
 .mz-pex { display: grid; gap: 12px; }
 .mz-pexi { display: grid; gap: 14px; }
 .mz-pexi header { display: flex; align-items: center; gap: 12px; }
-.mz-pexi header b { display: block; font: 600 15px/1.2 var(--nw-font-head); margin-bottom: 6px; }
+.mz-pexi header b { display: block; font: 600 15px/1.2 var(--nw-font-head); }
 .mz-pxi { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: var(--nw-field); color: var(--nw-muted); flex: none; }
 .mz-weeks { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 10px; overflow-x: auto; }
 .mz-week1 { border: 1px solid var(--nw-line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
