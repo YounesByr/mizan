@@ -640,3 +640,17 @@ html.mz-lb-open { overflow: hidden; }
 	body.nw-body { margin: 0; }
 	.nw-wrap, .nw-hdr-in { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 }
+
+/* Owner, 2026-12-20: Program thumbnails square; meal library two per row on
+   phones; smaller kg and reps fields in the set table on phones. */
+.mz-pexi .mz-pxi { width: 64px; height: 64px; aspect-ratio: 1 / 1; }
+@media (max-width: 719px) {
+	.mz-mlib .mz-meals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+	.mz-mlib .mz-meal .mz-body { padding: 10px 12px 12px; }
+	.mz-mlib .mz-meal .mz-body b { font-size: 13.5px; line-height: 1.25; }
+	.mz-mlib .mz-meal .mz-body span { font-size: 12px; }
+	/* Two per row is tight: the card's colour already says the category. */
+	.mz-mlib .mz-meal .mz-cicon { display: none; }
+	.mz-sets2 input.mz-cell { font-size: 13px !important; height: 30px; line-height: 30px; }
+	.mz-sets2 input.mz-cell::placeholder { font-size: 12px; }
+}

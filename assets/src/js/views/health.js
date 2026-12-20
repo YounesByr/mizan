@@ -168,7 +168,7 @@ function vSession() {
 		( exId
 			? `<section class="nw-panel mz-exp"><div class="mz-exh"><div><h2>${ esc( ex.name ) }</h2><p>${ esc(
 				sprintf( /* translators: 1: set number, 2: sets, 3: plan like "3 × 8–12". */ __( 'Set %1$d of %2$d', 'mizan' ), Math.min( doneN + 1, workM.length ), workM.length ) + ( planRow ? ` · ${ planRow.sets } × ${ planRow.reps }${ planRow.rir ? ' · RIR ' + String( planRow.rir ).split( ',' )[ 0 ] : '' }` : '' )
-			) }</p></div><div class="mz-mtags">${ ( ex.muscles || [] ).map( muscTag ).join( '' ) }</div></div>` +
+			) }</p></div></div>` +
 			`<div class="mz-chips">${ btn( 'wk-info', __( 'Info', 'mizan' ), 'info', 'nw-sm', ` data-id="${ exId }"` ) }${ btn( 'wk-swap', __( 'Swap', 'mizan' ), 'swap', 'nw-sm' ) }${ btn( 'wk-history', __( 'History', 'mizan' ), 'clock-counter-clockwise', 'nw-sm', ` data-id="${ exId }"` ) }</div>` +
 			( nt && nt.kg ? `<div class="mz-gain">${ ic( 'trend-up', 18 ) }<div class="nw-grow"><small>${ esc( __( 'Next time', 'mizan' ) ) }</small><b>${ esc( showW( nt.kg, exId ) + ' ' + unitOf( exId ) + ( nt.reps ? ' × ' + nt.reps : '' ) ) }</b></div><span>${ esc( nt.why ) }</span></div>` : '' ) +
 			`<table class="mz-sets mz-sets2"><thead><tr><th>${ esc( __( 'Set', 'mizan' ) ) }</th><th>${ esc( __( 'Last time', 'mizan' ) ) }</th><th><button class="mz-unit" type="button" data-act="wk-unit" data-id="${ exId }" title="${ esc( __( 'Switch between kg and lb for this exercise', 'mizan' ) ) }"><b${ u === 'kg' ? ' class="nw-on"' : '' }>kg</b><b${ u === 'lb' ? ' class="nw-on"' : '' }>lb</b></button></th><th>${ esc( __( 'Reps', 'mizan' ) ) }</th><th>RIR</th><th>${ ic( 'check', 14 ) }</th></tr></thead><tbody>${ rows }</tbody></table>` +
