@@ -57,6 +57,7 @@ final class ItemTypes {
 		'photo'    => array(
 			'month' => 'month',
 			'img'   => 'media',
+			'date'  => 'date',
 		),
 		'meal'     => array(
 			'name'        => 'line',

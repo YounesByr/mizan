@@ -243,6 +243,7 @@ function onMore( act, el, id, v ) {
 		'b-log': () => H.logWeight( null ),
 		'b-edit': () => H.logWeight( id ),
 		'b-photo': () => H.editPhoto( v ),
+		'b-view': () => H.viewPhoto( id ),
 		'b-goal': () => H.editGoalWeight(),
 		'm-pick': () => H.pickMeal( el.dataset.date, el.dataset.slot ),
 		'm-new': () => H.editMeal( null, v ),

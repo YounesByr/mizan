@@ -8,9 +8,10 @@ import { __, sprintf } from '../lib/i18n.js';
 import { esc, clock, dayStart } from '../lib/format.js';
 import { toast } from '../lib/ui.js';
 import { store, items, item, setting, todayISO, iso, parse, fmt, cpair, gymGoal } from './model.js';
-import { saveItem, deleteItem, saveSettings, moveItem } from './actions.js';
+import { saveItem, deleteItem, saveSettings, moveItem, upload } from './actions.js';
 import { openForm } from './form.js';
 import { openDialog, closeDialog } from './dialog.js';
+import { openLightbox } from './lightbox.js';
 
 export const ui = { tab: 'workout', wk: 'session', exIdx: 0, progDay: 0, rirFor: null, range: 30, meal: 'day', mealCat: 'all' };
 
@@ -35,7 +36,7 @@ export function viewHealth() {
 	const MV = [ [ 'day', __( 'Today', 'mizan' ), 'sun' ], [ 'week', __( 'Week', 'mizan' ), 'calendar-blank' ] ];
 	const WV = [ [ 'session', __( 'Session', 'mizan' ), 'play' ], [ 'program', __( 'Program', 'mizan' ), 'list-checks' ] ];
 	if ( ui.tab === 'body' ) {
-		body = bar( tabs ) + vBody();
+		body = bar( tabs, `<span class="nw-sel mz-subghost" aria-hidden="true"><span class="nw-sel-btn">${ ic( 'play', 16 ) }${ ic( 'caret-down', 13, 'nw-caret' ) }</span></span>` ) + vBody();
 	} else if ( ui.tab === 'meals' ) {
 		body = bar( tabs + seg( 'm-view', MV, ui.meal, 'mz-mseg' ), subSel( 'm-view', MV, ui.meal ) ) + ( ui.meal === 'week' ? vWeek() + vGroceries() : vDay() ) + vLibrary();
 	} else {
@@ -474,9 +475,12 @@ function vBody() {
 		const ws = all.filter( ( w ) => parse( w.date ) >= s && parse( w.date ) < e );
 		return { from: s, avg: ws.length ? ws.reduce( ( a, w ) => a + w.kg, 0 ) / ws.length : null };
 	} );
+	// Progress photos (owner, 2026-12-20): several per month; a click opens the slider.
 	const photo = ( m, label ) => {
-		const p = items( 'photo' ).find( ( x ) => x.month === m );
-		return `<button class="mz-photo" type="button" data-act="b-photo" data-v="${ m }">${ p && p.imgUrl ? `<img src="${ esc( p.imgUrl ) }" alt="">` : ic( 'camera' ) }<b>${ esc( label ) }</b>${ p ? '' : esc( __( 'Add photo', 'mizan' ) ) }</button>`;
+		const ps = photosOf( m );
+		return `<div class="mz-pmonth"><div class="mz-pmh"><b>${ esc( label ) }</b><span>${ ps.length ? esc( sprintf( _n1( ps.length ), ps.length ) ) : '' }</span></div><div class="mz-pgrid">${ ps
+			.map( ( p ) => `<button class="mz-pthumb" type="button" data-act="b-view" data-id="${ p.id }" aria-label="${ esc( sprintf( __( 'Open photo of %s', 'mizan' ), label ) ) }"><img src="${ esc( p.imgUrl ) }" alt="" loading="lazy"></button>` )
+			.join( '' ) }<button class="mz-pthumb mz-padd" type="button" data-act="b-photo" data-v="${ m }" aria-label="${ esc( sprintf( __( 'Add photos to %s', 'mizan' ), label ) ) }">${ ic( ps.length ? 'plus' : 'camera', 20 ) }${ ps.length ? '' : `<span>${ esc( __( 'Add photos', 'mizan' ) ) }</span>` }</button></div></div>`;
 	};
 	const now = new Date();
 	const prev = new Date( now.getFullYear(), now.getMonth() - 1, 1 );
@@ -492,7 +496,7 @@ function vBody() {
 			.map( ( w, i ) => `<div class="nw-kpi"><span>${ esc( sprintf( __( 'Week of %s', 'mizan' ), w.from.toLocaleDateString( undefined, { day: 'numeric', month: 'short' } ) ) ) }</span><b>${ w.avg ? w.avg.toFixed( 1 ) + ' kg' : '—' }</b><small>${ esc( i && w.avg && weeksAvg[ i - 1 ].avg ? ( w.avg - weeksAvg[ i - 1 ].avg >= 0 ? '+' : '' ) + ( w.avg - weeksAvg[ i - 1 ].avg ).toFixed( 1 ) + ' kg' : __( 'weekly average', 'mizan' ) ) }</small></div>` )
 			.join( '' ) }</div>`;
 	const right =
-		`<div class="nw-panel"><h3>${ esc( __( 'Monthly photo', 'mizan' ) ) }<span>${ esc( __( 'Same place, same light', 'mizan' ) ) }</span></h3><div class="mz-photos">${ photo( mKey( prev ), mName( prev ) ) }${ photo( mKey( now ), mName( now ) ) }</div></div>` +
+		`<div class="nw-panel"><h3>${ esc( __( 'Progress photos', 'mizan' ) ) }<span>${ esc( __( 'Same place, same light', 'mizan' ) ) }</span></h3><div class="mz-photos2">${ photo( mKey( prev ), mName( prev ) ) }${ photo( mKey( now ), mName( now ) ) }</div></div>` +
 		`<div class="nw-panel"><h3>${ esc( __( 'Goal weight', 'mizan' ) ) }<span>${ goal ? esc( goal + ' kg' ) : esc( __( 'Not set', 'mizan' ) ) }</span></h3>${ btn( 'b-goal', goal ? __( 'Change goal', 'mizan' ) : __( 'Set a goal', 'mizan' ), 'target', 'nw-sm' ) }</div>` +
 		`<div class="nw-panel"><h3>${ esc( __( 'Recent entries', 'mizan' ) ) }<span>${ all.length }</span></h3>${ all.length ? `<div class="nw-log">${ all
 			.slice( -6 )
@@ -569,14 +573,48 @@ export function logWeight( id ) {
 	} );
 }
 
+const _n1 = ( n ) => ( n === 1 ? __( '%d photo', 'mizan' ) : __( '%d photos', 'mizan' ) );
+const allPhotos = () => items( 'photo' ).filter( ( p ) => p.imgUrl ).sort( ( a, b ) => ( a.month + ( a.date || '' ) + String( a.id ).padStart( 9, '0' ) ).localeCompare( b.month + ( b.date || '' ) + String( b.id ).padStart( 9, '0' ) ) );
+const photosOf = ( month ) => allPhotos().filter( ( p ) => p.month === month );
+const monthName = ( m ) => new Date( m + '-01T12:00:00' ).toLocaleDateString( undefined, { month: 'long', year: 'numeric' } );
+
+/** Add one or more photos to a month (each becomes its own item). */
 export function editPhoto( month ) {
-	const p = items( 'photo' ).find( ( x ) => x.month === month );
-	openForm( {
-		title: sprintf( __( 'Photo of %s', 'mizan' ), month ),
-		fields: [ { name: 'img', label: __( 'Photo', 'mizan' ), type: 'image', url: p && p.imgUrl } ],
-		values: p || {},
-		save: ( v ) => ( v.img ? saveItem( 'photo', p ? p.id : null, { month, img: v.img } ) : true ),
-		remove: p ? () => deleteItem( p.id ) : null,
+	const input = document.createElement( 'input' );
+	input.type = 'file';
+	input.accept = 'image/*';
+	input.multiple = true;
+	input.addEventListener( 'change', async () => {
+		const files = [ ...input.files ];
+		if ( ! files.length ) {
+			return;
+		}
+		toast( sprintf( __( 'Uploading %d…', 'mizan' ), files.length ) );
+		let done = 0;
+		for ( const f of files ) {
+			const up = await upload( f );
+			if ( up && up.id ) {
+				await saveItem( 'photo', null, { month, img: up.id, date: todayISO() } );
+				done++;
+			}
+		}
+		toast( sprintf( _n1( done ) + ' ' + __( 'added.', 'mizan' ), done ) );
+	} );
+	input.click();
+}
+
+/** Open the slider on a photo; it walks through every photo, oldest first. */
+export function viewPhoto( id ) {
+	const list = allPhotos();
+	const slides = list.map( ( p ) => ( { id: p.id, src: p.imgUrl, caption: p.date ? fmt( p.date ) + ' · ' + monthName( p.month ) : monthName( p.month ) } ) );
+	openLightbox( slides, Math.max( 0, list.findIndex( ( p ) => p.id === id ) ), {
+		onDelete: async ( slide ) => {
+			if ( ! window.confirm( __( 'Delete this photo from Mizan?', 'mizan' ) ) ) {
+				return false;
+			}
+			await deleteItem( slide.id, __( 'Photo deleted.', 'mizan' ) );
+			return true;
+		},
 	} );
 }
 
