@@ -52,9 +52,36 @@ function paint( html ) {
 		return;
 	}
 	pending = null;
+	// Switch rows animate like the main tabs (owner, 2026-12-20): remember where
+	// each row's indicator was, then slide it from there to the new tab.
+	const key = ( n ) => {
+		const t = n.querySelector( '.nw-tab[data-act]' );
+		return t ? t.dataset.act : null;
+	};
+	const before = {};
+	main.querySelectorAll( '.nw-tabs' ).forEach( ( n ) => {
+		const k = key( n );
+		const ind = n.querySelector( '.nw-ind' );
+		if ( k && ind && ind.style.transform ) {
+			before[ k ] = { w: ind.style.width, t: ind.style.transform };
+		}
+	} );
 	main.innerHTML = html;
 	enhance( main );
-	main.querySelectorAll( '.nw-tabs' ).forEach( ( n ) => placeInd( n, true ) );
+	main.querySelectorAll( '.nw-tabs' ).forEach( ( n ) => {
+		const was = before[ key( n ) ];
+		const ind = n.querySelector( '.nw-ind' );
+		if ( ! was || ! ind ) {
+			placeInd( n, true );
+			return;
+		}
+		n.classList.remove( 'nw-ready' );
+		ind.style.width = was.w;
+		ind.style.transform = was.t;
+		void ind.offsetWidth; // Commit the old place before the transition starts.
+		n.classList.add( 'nw-ready' );
+		placeInd( n );
+	} );
 	wireDrag( main );
 	M.wireWishDrag( main );
 	H.wireGroceryDrag( main );
