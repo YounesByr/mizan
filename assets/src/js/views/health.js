@@ -150,7 +150,7 @@ function vSession() {
 				`<td><input class="mz-cell mz-in" inputmode="decimal" data-set="${ i }" data-f="kg" value="${ showW( k.kg, exId ) }" placeholder="${ prev ? showW( prev.kg, exId ) : u }" aria-label="${ esc( label + ', ' + u ) }"></td>` +
 				`<td><input class="mz-cell mz-in" inputmode="numeric" data-set="${ i }" data-f="reps" value="${ k.reps || '' }" placeholder="${ esc( ( planRow && planRow.reps ) || ( prev ? prev.reps : '' ) ) }" aria-label="${ esc( label + ', ' + __( 'reps', 'mizan' ) ) }"></td>` +
 				`<td><button class="mz-rirbtn" type="button" data-act="wk-rir" data-v="${ i }" aria-label="${ esc( label + ', RIR' ) }">${ rirBadge( k.rir ) }</button></td>` +
-				`<td><button class="nw-check" type="button" data-act="wk-set" data-v="${ i }" aria-label="${ esc( label + ', ' + __( 'done', 'mizan' ) ) }">${ ic( 'check' ) }</button></td></tr>` +
+				`<td><button class="nw-check" type="button" data-act="wk-set" data-v="${ i }" aria-label="${ esc( label + ', ' + __( 'done', 'mizan' ) ) }">${ ic( 'check' ) }</button></td><td class="mz-delc"><button class="mz-setdel" type="button" data-act="wk-set-del" data-v="${ i }" title="${ esc( __( 'Remove this set', 'mizan' ) ) }" aria-label="${ esc( label + ', ' + __( 'remove', 'mizan' ) ) }">${ ic( 'x', 13 ) }</button></td></tr>` +
 				( ui.rirFor === i
 					? `<tr class="mz-rirpick"><td colspan="6"><div><span>${ esc( __( 'Reps left in the tank', 'mizan' ) ) }</span>${ [ 0, 1, 2, 3, 4, 5, 6 ].map( ( v ) => `<button type="button" data-act="wk-rirv" data-v="${ v }" aria-label="RIR ${ v }">${ rirBadge( v ) }</button>` ).join( '' ) }</div></td></tr>`
 					: '' )
@@ -171,7 +171,7 @@ function vSession() {
 			) }</p></div></div>` +
 			`<div class="mz-chips">${ btn( 'wk-info', __( 'Info', 'mizan' ), 'info', 'nw-sm', ` data-id="${ exId }"` ) }${ btn( 'wk-swap', __( 'Swap', 'mizan' ), 'swap', 'nw-sm' ) }${ btn( 'wk-history', __( 'History', 'mizan' ), 'clock-counter-clockwise', 'nw-sm', ` data-id="${ exId }"` ) }</div>` +
 			( nt && nt.kg ? `<div class="mz-gain">${ ic( 'trend-up', 18 ) }<div class="nw-grow"><small>${ esc( __( 'Next time', 'mizan' ) ) }</small><b>${ esc( showW( nt.kg, exId ) + ' ' + unitOf( exId ) + ( nt.reps ? ' × ' + nt.reps : '' ) ) }</b></div><span>${ esc( nt.why ) }</span></div>` : '' ) +
-			`<table class="mz-sets mz-sets2"><thead><tr><th>${ esc( __( 'Set', 'mizan' ) ) }</th><th>${ esc( __( 'Last time', 'mizan' ) ) }</th><th><button class="mz-unit" type="button" data-act="wk-unit" data-id="${ exId }" title="${ esc( __( 'Switch between kg and lb for this exercise', 'mizan' ) ) }"><b${ u === 'kg' ? ' class="nw-on"' : '' }>kg</b><b${ u === 'lb' ? ' class="nw-on"' : '' }>lb</b></button></th><th>${ esc( __( 'Reps', 'mizan' ) ) }</th><th>RIR</th><th>${ ic( 'check', 14 ) }</th></tr></thead><tbody>${ rows }</tbody></table>` +
+			`<table class="mz-sets mz-sets2"><thead><tr><th>${ esc( __( 'Set', 'mizan' ) ) }</th><th>${ esc( __( 'Last time', 'mizan' ) ) }</th><th><button class="mz-unit" type="button" data-act="wk-unit" data-id="${ exId }" title="${ esc( __( 'Switch between kg and lb for this exercise', 'mizan' ) ) }"><b${ u === 'kg' ? ' class="nw-on"' : '' }>kg</b><b${ u === 'lb' ? ' class="nw-on"' : '' }>lb</b></button></th><th>${ esc( __( 'Reps', 'mizan' ) ) }</th><th>RIR</th><th>${ ic( 'check', 14 ) }</th><th class="mz-delc"><span class="nw-vh">${ esc( __( 'Remove', 'mizan' ) ) }</span></th></tr></thead><tbody>${ rows }</tbody></table>` +
 			`<div class="mz-exfoot">${ btn( 'wk-add-set', __( 'Add set', 'mizan' ), 'plus', 'nw-sm' ) }<span class="mz-rirkey">RIR ${ [ 0, 2, 4, 6 ].map( rirBadge ).join( '' ) }<span>${ esc( __( 'failure → easy', 'mizan' ) ) }</span></span></div></section>`
 			: empty( 'barbell', __( 'No exercises in this session', 'mizan' ), __( 'Add one with +, or add exercises to this day in Program.', 'mizan' ) ) );
 	return `<div class="nw-focus"><div class="nw-stack">${ left }</div><div class="nw-stack nw-side">${ right }</div></div>`;
@@ -334,6 +334,21 @@ export function addSet() {
 	const sets = s.sets.slice();
 	sets.splice( lastI + 1, 0, { exId, kg: mine.length ? mine[ mine.length - 1 ].kg : 0, reps: 0, rir: null, done: false } );
 	saveItem( 'session', s.id, { sets } );
+}
+
+/** Remove a set added by mistake (owner, 2026-12-20); a set with data asks first. */
+export function removeSet( i ) {
+	const s = activeSession();
+	const k = s && s.sets[ i ];
+	if ( ! k ) {
+		return;
+	}
+	if ( ( k.done || k.kg || k.reps ) && ! window.confirm( __( 'Remove this set and what you logged in it?', 'mizan' ) ) ) {
+		return;
+	}
+	const sets = s.sets.slice();
+	sets.splice( i, 1 );
+	saveItem( 'session', s.id, { sets }, __( 'Set removed.', 'mizan' ) );
 }
 
 export function finishSession() {

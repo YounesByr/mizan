@@ -654,3 +654,8 @@ html.mz-lb-open { overflow: hidden; }
 	.mz-sets2 input.mz-cell { font-size: 13px !important; height: 30px; line-height: 30px; }
 	.mz-sets2 input.mz-cell::placeholder { font-size: 12px; }
 }
+
+/* Remove a set (owner, 2026-12-20): a quiet x at the row's end. */
+.mz-sets2 th.mz-delc, .mz-sets2 td.mz-delc { width: 22px; padding-left: 0 !important; padding-right: 0 !important; }
+.mz-setdel { width: 22px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--nw-faint); cursor: pointer; }
+.mz-setdel:hover { color: var(--nw-danger, #d9480f); background: var(--nw-field); }
