@@ -59,6 +59,16 @@ function paint( html ) {
 	M.wireWishDrag( main );
 	H.wireGroceryDrag( main );
 	H.drawWeight();
+	main.querySelectorAll( 'select[data-sub]' ).forEach( ( sel ) =>
+		sel.addEventListener( 'change', () => {
+			if ( sel.dataset.sub === 'wk-view' ) {
+				H.ui.wk = sel.value;
+			} else {
+				H.ui.meal = sel.value;
+			}
+			rerender();
+		} )
+	);
 	const area = main.querySelector( '#mz-f-area' );
 	if ( area ) {
 		area.addEventListener( 'change', ( e ) => {

@@ -21,6 +21,10 @@ const seg = ( name, list, current, cls = '' ) =>
 	`<div class="nw-tabs nw-seg${ cls ? ' ' + cls : '' }" role="tablist"><span class="nw-ind" aria-hidden="true"></span>${ list
 		.map( ( [ k, l, i ] ) => `<button class="nw-tab${ current === k ? ' nw-on' : '' }" type="button" role="tab" aria-selected="${ current === k }" data-act="${ name }" data-v="${ k }">${ i ? ( current === k ? icf( i, 16 ) : ic( i, 16 ) ) : '' }${ esc( l ) }</button>` )
 		.join( '' ) }</div>`;
+/** Phone (owner, 2026-12-20): the sub switch as a compact icon dropdown beside the main tabs. */
+const subSel = ( name, list, current ) =>
+	`<select class="mz-subsel" data-nw-sel data-right="1" data-sub="${ name }" aria-label="${ esc( __( 'View', 'mizan' ) ) }">${ list.map( ( [ k, l, i ] ) => `<option value="${ k }" data-icon="${ i }"${ current === k ? ' selected' : '' }>${ esc( l ) }</option>` ).join( '' ) }</select>`;
+const bar = ( main, sub ) => `<div class="nw-tbar mz-hbar">${ main }${ sub ? `<div class="mz-subwrap">${ sub }</div>` : '' }</div>`;
 const empty = ( icon, title, text, button ) => `<div class="mz-wempty">${ ic( icon, 26 ) }<b>${ esc( title ) }</b><span>${ esc( text ) }</span>${ button || '' }</div>`;
 const btn = ( act, label, icon, cls = '', data = '' ) => `<button class="nw-btn${ cls ? ' ' + cls : '' }" type="button" data-act="${ act }"${ data }>${ icon ? ic( icon, 15 ) : '' }${ esc( label ) }</button>`;
 const exName = ( id ) => ( item( id ) || { name: __( 'Deleted exercise', 'mizan' ) } ).name;
@@ -28,12 +32,14 @@ const exName = ( id ) => ( item( id ) || { name: __( 'Deleted exercise', 'mizan'
 export function viewHealth() {
 	const tabs = seg( 'h-tab', [ [ 'workout', __( 'Workout', 'mizan' ), 'barbell' ], [ 'body', __( 'Body', 'mizan' ), 'heartbeat' ], [ 'meals', __( 'Meals', 'mizan' ), 'fork-knife' ] ], ui.tab, 'mz-htabs' );
 	let body;
+	const MV = [ [ 'day', __( 'Today', 'mizan' ), 'sun' ], [ 'week', __( 'Week', 'mizan' ), 'calendar-blank' ] ];
+	const WV = [ [ 'session', __( 'Session', 'mizan' ), 'play' ], [ 'program', __( 'Program', 'mizan' ), 'list-checks' ] ];
 	if ( ui.tab === 'body' ) {
-		body = tabs + vBody();
+		body = bar( tabs ) + vBody();
 	} else if ( ui.tab === 'meals' ) {
-		body = tabs + seg( 'm-view', [ [ 'day', __( 'Today', 'mizan' ), 'sun' ], [ 'week', __( 'Week', 'mizan' ), 'calendar-blank' ] ], ui.meal, 'mz-mseg' ) + ( ui.meal === 'week' ? vWeek() + vGroceries() : vDay() ) + vLibrary();
+		body = bar( tabs + seg( 'm-view', MV, ui.meal, 'mz-mseg' ), subSel( 'm-view', MV, ui.meal ) ) + ( ui.meal === 'week' ? vWeek() + vGroceries() : vDay() ) + vLibrary();
 	} else {
-		body = tabs + seg( 'wk-view', [ [ 'session', __( 'Session', 'mizan' ), 'play' ], [ 'program', __( 'Program', 'mizan' ), 'list-checks' ] ], ui.wk, 'mz-mseg' ) + ( ui.wk === 'program' ? vProgram() : vSession() );
+		body = bar( tabs + seg( 'wk-view', WV, ui.wk, 'mz-mseg' ), subSel( 'wk-view', WV, ui.wk ) ) + ( ui.wk === 'program' ? vProgram() : vSession() );
 	}
 	return `<div class="nw-view-head"><div><h1>${ esc( __( 'Health', 'mizan' ) ) }</h1><p>${ esc( __( 'Log while you do it. Your coach reads it at the end of the week.', 'mizan' ) ) }</p></div></div>` + body;
 }
@@ -155,7 +161,7 @@ function vSession() {
 		`<div class="nw-panel mz-sbar"><div class="mz-sb"><small>${ esc( __( 'Session', 'mizan' ) ) }</small><b class="nw-tnum" data-since="${ s.started }">${ clock( Date.now() - s.started ) }</b></div>` +
 		`<div class="mz-sb"><small>${ esc( __( 'Rest', 'mizan' ) ) }</small><b class="nw-tnum mz-rest">${ ic( 'timer', 16 ) }<span${ lastDone ? ` data-since="${ lastDone }"` : '' }>${ lastDone ? clock( Date.now() - lastDone ) : '0:00' }</span></b></div>` +
 		`<div class="mz-sb mz-sbg"><small>${ esc( sprintf( /* translators: 1: day, 2: sets done, 3: all sets. */ __( '%1$s · %2$d of %3$d sets', 'mizan' ), s.name, allDone, total ) ) }</small><div class="nw-pbar"><i style="width:${ total ? Math.round( ( 100 * allDone ) / total ) : 0 }%"></i></div></div>` +
-		`<div class="mz-sbacts">${ btn( 'wk-discard', __( 'Discard', 'mizan' ), 'trash', 'nw-ghost', ` title="${ esc( __( 'Delete this session without saving it', 'mizan' ) ) }"` ) }${ btn( 'wk-finish', __( 'Finish', 'mizan' ), 'flag-banner', 'nw-primary' ) }</div>` +
+		`<div class="mz-sbacts">${ btn( 'wk-discard', __( 'Discard', 'mizan' ), 'trash', 'nw-ghost mz-icobtn', ` title="${ esc( __( 'Discard: delete this session without saving it', 'mizan' ) ) }" aria-label="${ esc( __( 'Discard', 'mizan' ) ) }"` ) }${ btn( 'wk-finish', __( 'Finish', 'mizan' ), 'flag-banner', 'nw-primary mz-icobtn', ` title="${ esc( __( 'Finish the session', 'mizan' ) ) }" aria-label="${ esc( __( 'Finish', 'mizan' ) ) }"` ) }</div>` +
 		`</div>` +
 		strip +
 		( exId

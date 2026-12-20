@@ -572,3 +572,23 @@ button.mz-setn:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--nw-c-gold)
 	.mz-sbar .mz-sbg { flex: 1 1 100%; order: 3; }
 	.mz-sbacts { margin-left: auto; }
 }
+
+/* Health switches (owner, 2026-12-20). Desktop: both segmented rows as before.
+   Phone: main tabs fill the row, the sub view is an icon dropdown at its end
+   (as NovaWork's Time view); Discard and Finish show icons only. */
+.mz-hbar { justify-content: flex-start; margin-bottom: 22px; }
+.mz-hbar .nw-tabs.nw-seg { margin: 0; }
+.mz-hbar .nw-tabs.mz-mseg { margin-left: 10px; }
+.mz-subwrap { display: none; }
+@media (max-width: 719px) {
+	.mz-hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+	.mz-hbar .nw-tabs.mz-mseg { display: none !important; }
+	.mz-hbar .mz-htabs { display: flex; min-width: 0; }
+	.mz-hbar .mz-htabs .nw-tab { flex: 1; justify-content: center; padding: 0 6px; }
+	.mz-subwrap { display: block; }
+	.mz-subwrap .nw-sel { min-width: 0; }
+	.mz-subwrap .nw-sel-btn { height: 100%; min-height: 40px; padding: 0 8px 0 10px; gap: 4px; }
+	.mz-subwrap .nw-sel-btn .nw-lbl { display: none; }
+	.mz-icobtn { font-size: 0; gap: 0; width: 40px; height: 40px; padding: 0; justify-content: center; }
+	.mz-icobtn .nw-ic { --nw-is: 18px; }
+}
