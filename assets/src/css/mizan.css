@@ -634,9 +634,9 @@ html.mz-lb-open { overflow: hidden; }
 	.mz-subghost { visibility: hidden; }
 }
 
-/* Phone side padding 8px (owner, 2026-12-20), header and content alike. The
+/* Phone side padding 16px (owner, 2026-12-20; was 8px), header and content alike. The
    browser's default 8px body margin went on top of it; drop it on phones. */
 @media (max-width: 719px) {
 	body.nw-body { margin: 0; }
-	.nw-wrap, .nw-hdr-in { padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+	.nw-wrap, .nw-hdr-in { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 }
