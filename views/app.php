@@ -30,7 +30,7 @@ $mizan_fav = static function ( string $file ): string {
 <link rel="apple-touch-icon" href="<?php echo $mizan_fav( 'apple-touch-icon.png' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>">
 <link rel="manifest" href="<?php echo esc_url( \Mizan\App\Route::file_url( 'manifest.webmanifest' ) ); ?>">
 <meta name="theme-color" content="#f7f5f2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1a1918" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0c0b10" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
