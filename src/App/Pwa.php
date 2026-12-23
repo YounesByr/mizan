@@ -119,7 +119,7 @@ final class Pwa {
 	 */
 	private static function offline_page(): string {
 		return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Mizan · Offline</title>'
-			. '<style>html{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 -apple-system,system-ui,sans-serif;background:#f7f5f2;color:#1d1919;text-align:center;padding:24px;box-sizing:border-box}@media(prefers-color-scheme:dark){body{background:#0c0b10;color:#f1f2f5}}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 20px;opacity:.7}button{font:inherit;font-weight:600;padding:10px 18px;border:0;border-radius:10px;background:#ea580c;color:#fff}</style></head>'
+			. '<style>html{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 -apple-system,system-ui,sans-serif;background:#f7f5f2;color:#1d1919;text-align:center;padding:24px;box-sizing:border-box}@media(prefers-color-scheme:dark){body{background:#1a1918;color:#f1efec}}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 20px;opacity:.7}button{font:inherit;font-weight:600;padding:10px 18px;border:0;border-radius:10px;background:#ea580c;color:#fff}</style></head>'
 			. '<body><div><h1>' . esc_html__( 'You’re offline', 'mizan' ) . '</h1><p>' . esc_html__( 'Mizan needs the internet to load your data. Check your connection, then try again.', 'mizan' ) . '</p><button onclick="location.reload()">' . esc_html__( 'Try again', 'mizan' ) . '</button></div></body></html>';
 	}
 }

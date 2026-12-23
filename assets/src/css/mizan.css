@@ -660,26 +660,3 @@ html.mz-lb-open { overflow: hidden; }
 .mz-setdel { width: 22px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--nw-faint); cursor: pointer; }
 .mz-setdel:hover { color: var(--nw-danger, #d9480f); background: var(--nw-field); }
 
-/* Dark palette (owner, 2026-12-22): cool near-black from the reference
-   dashboard: ink-black page, slate cards, thin cool borders, grey-blue text.
-   Accent blue as in the reference (owner, 2026-12-22); category colours stay. */
-:root[data-theme="dark"] {
-	--nw-bg: #0c0b10; --nw-surface: #171a21; --nw-raised: #1d2029; --nw-sunken: #111217;
-	--nw-line: #23262f; --nw-line-strong: #343846; --nw-field: rgb(140 150 178 / .12); --nw-field-hover: rgb(140 150 178 / .26);
-	--nw-fg: #f1f2f5; --nw-muted: #9ca2ae; --nw-faint: #6c7280;
-	--nw-lane: #171a21; --nw-card: #1d2029; --nw-later: #8f95a3;
-	--nw-danger: #f0646a; --nw-p-urgent: #f0646a;
-	--nw-glass: rgb(23 26 33 / .8); --nw-scrim: rgb(6 6 9 / .66);
-	--nw-accent: #3570e6; --nw-accent-fg: #ffffff; --nw-accent-ink: #8caae8; --nw-accent-soft: #3570e6; --nw-accent-on-soft: #eef3ff; --nw-accent-line: #6f97e8;
-}
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) {
-		--nw-bg: #0c0b10; --nw-surface: #171a21; --nw-raised: #1d2029; --nw-sunken: #111217;
-	--nw-line: #23262f; --nw-line-strong: #343846; --nw-field: rgb(140 150 178 / .12); --nw-field-hover: rgb(140 150 178 / .26);
-	--nw-fg: #f1f2f5; --nw-muted: #9ca2ae; --nw-faint: #6c7280;
-	--nw-lane: #171a21; --nw-card: #1d2029; --nw-later: #8f95a3;
-	--nw-danger: #f0646a; --nw-p-urgent: #f0646a;
-	--nw-glass: rgb(23 26 33 / .8); --nw-scrim: rgb(6 6 9 / .66);
-	--nw-accent: #3570e6; --nw-accent-fg: #ffffff; --nw-accent-ink: #8caae8; --nw-accent-soft: #3570e6; --nw-accent-on-soft: #eef3ff; --nw-accent-line: #6f97e8;
-	}
-}
