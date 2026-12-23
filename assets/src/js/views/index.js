@@ -296,6 +296,10 @@ function onMore( act, el, id, v ) {
 		'debt-new': () => M.editDebt( null ),
 		'debt-edit': () => M.editDebt( id ),
 		'debt-pay': () => M.payDebt( id ),
+		'tx-all': () => {
+			M.ui.allTx = ! M.ui.allTx;
+			rerender();
+		},
 		'rc-new': () => M.editRecur( null ),
 		'rc-edit': () => M.editRecur( id ),
 		'rc-pay': () => M.payRecur( id ),

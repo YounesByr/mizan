@@ -701,3 +701,5 @@ html.mz-lb-open { overflow: hidden; }
 	.mz-side-me small { font-size: 12px; color: var(--nw-muted); }
 	#nw-main.nw-wrap { max-width: 1240px; padding: 30px 36px 60px; margin: 0 auto; }
 }
+
+.mz-txmore { margin: 8px auto 0; display: flex; }
