@@ -60,6 +60,34 @@ $mizan_fav = static function ( string $file ): string {
 	</div>
 </header>
 
+<aside class="mz-side" aria-label="<?php esc_attr_e( 'Mizan', 'mizan' ); ?>">
+	<a class="nw-logo mz-side-logo" href="#today"><span class="nw-mark mz-mark" aria-hidden="true"><i></i></span><span><?php esc_html_e( 'Mizan', 'mizan' ); ?><small x-text="today()"></small></span></a>
+	<div class="mz-side-sec"><?php esc_html_e( 'Workspace', 'mizan' ); ?></div>
+	<nav class="mz-side-nav" aria-label="<?php esc_attr_e( 'Views', 'mizan' ); ?>">
+		<template x-for="v in views" :key="v.key">
+			<a class="mz-side-link" :href="'#' + v.key" :class="{ 'nw-on': $store.mz.view === v.key }" :aria-current="$store.mz.view === v.key ? 'page' : null"><span x-html="$store.mz.view === v.key ? icf(v.icon) : ic(v.icon)"></span><span class="nw-grow" x-text="v.label"></span><template x-if="v.key === 'inbox'"><span class="mz-side-n" x-show="inboxCount() > 0" x-text="inboxCount()"></span></template></a>
+		</template>
+	</nav>
+	<div class="mz-side-sec"><?php esc_html_e( 'Areas', 'mizan' ); ?></div>
+	<nav class="mz-side-nav" aria-label="<?php esc_attr_e( 'Areas', 'mizan' ); ?>">
+		<template x-for="a in areas()" :key="a.key">
+			<button class="mz-side-link mz-side-area" type="button" @click="openArea(a.key)" :style="'--nw-c: var(--nw-c-' + a.color + ')'"><i class="mz-side-dot" aria-hidden="true"></i><span class="nw-grow" x-text="a.label"></span><span class="mz-side-n" x-show="areaCount(a.key) > 0" x-text="areaCount(a.key)"></span></button>
+		</template>
+	</nav>
+	<div class="mz-side-foot">
+		<div class="mz-side-tools">
+			<button class="mz-side-tool" type="button" @click="window.dispatchEvent( new CustomEvent( 'mz:import' ) )"><?php esc_html_e( 'Import', 'mizan' ); ?></button>
+			<button class="mz-side-tool" type="button" @click="window.dispatchEvent( new CustomEvent( 'mz:export' ) )"><?php esc_html_e( 'Export', 'mizan' ); ?></button>
+			<a class="mz-side-tool" href="<?php echo esc_url( admin_url() ); ?>"><?php esc_html_e( 'WordPress', 'mizan' ); ?></a>
+		</div>
+		<div class="mz-side-me">
+			<span class="mz-side-av" aria-hidden="true"><?php echo esc_html( mb_strtoupper( mb_substr( wp_get_current_user()->display_name, 0, 1 ) ) ); ?></span>
+			<span class="nw-grow"><b><?php echo esc_html( wp_get_current_user()->display_name ); ?></b><small><?php esc_html_e( 'Your balance', 'mizan' ); ?></small></span>
+			<button class="nw-iconbtn nw-box" type="button" :aria-label="isDark() ? '<?php echo esc_js( __( 'Switch to light', 'mizan' ) ); ?>' : '<?php echo esc_js( __( 'Switch to dark', 'mizan' ) ); ?>'" x-html="isDark() ? ic('sun') : ic('moon')" @click="toggleTheme()"></button>
+		</div>
+	</div>
+</aside>
+
 <main class="nw-wrap" id="nw-main"></main>
 
 <nav class="nw-tabs nw-bn" id="nw-bn" x-ref="bn" aria-label="<?php esc_attr_e( 'Views', 'mizan' ); ?>">

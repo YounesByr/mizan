@@ -7,6 +7,8 @@
 import { ic, icf, swapInner } from './lib/icons.js';
 import { __ } from './lib/i18n.js';
 import { placeInd } from './lib/ui.js';
+import { AREAS } from './views/model.js';
+import { setBoardArea } from './views/board.js';
 
 const VIEWS = () => [
 	{ key: 'today', label: __( 'Today', 'mizan' ), icon: 'target' },
@@ -71,6 +73,28 @@ export default function shell() {
 
 		moreOn() {
 			return ! BAR.includes( this.$store.mz.view );
+		},
+
+		/* Desktop sidebar (owner, 2026-12-23): areas with their open tasks; a
+		 * click opens Board filtered to that area. */
+		areas() {
+			return AREAS();
+		},
+
+		areaCount( key ) {
+			return Object.values( this.$store.mz.tasks ).filter( ( t ) => t.area === key && t.status !== 'done' && t.status !== 'inbox' ).length;
+		},
+
+		openArea( key ) {
+			setBoardArea( key );
+			if ( this.$store.mz.view === 'board' ) {
+				window.dispatchEvent( new CustomEvent( 'mz:repaint' ) );
+			}
+			window.location.hash = 'board';
+		},
+
+		today() {
+			return new Date().toLocaleDateString( undefined, { weekday: 'long', day: 'numeric', month: 'long' } );
 		},
 
 		inboxCount() {

@@ -660,3 +660,44 @@ html.mz-lb-open { overflow: hidden; }
 .mz-setdel { width: 22px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--nw-faint); cursor: pointer; }
 .mz-setdel:hover { color: var(--nw-danger, #d9480f); background: var(--nw-field); }
 
+
+/* ================= Dashboard layout (owner, 2026-12-23) =================
+   Desktop: a fixed sidebar (views, areas, tools, you) and the page beside it,
+   as in the reference CRM. Below 1100px the top bar and tabs come back; the
+   phone keeps its bottom bar. */
+.mz-side { display: none; }
+.mz-ostrip { margin: 0 0 20px; }
+.mz-okpi { text-decoration: none; color: inherit; display: grid; align-content: start; gap: 6px; transition: background-color .2s; }
+.mz-okpi:hover { background: var(--nw-hover, var(--nw-sunken)); }
+.mz-okpi b small { font: 500 14px/1 var(--nw-font-body, inherit); color: var(--nw-muted); }
+.mz-okpi .nw-pbar { display: block; height: 5px; margin: 4px 0 2px; }
+.mz-okpi em.mz-okv { font-style: normal; font: inherit; }
+.mz-okpi > small { font-size: 12.5px; color: var(--nw-muted); }
+
+@media (min-width: 1100px) {
+	body.nw-body { margin: 0; padding-left: 248px; }
+	.nw-hdr { display: none; }
+	.mz-side { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 248px; padding: 18px 12px 14px; background: var(--nw-surface); border-right: 1px solid var(--nw-line); overflow-y: auto; z-index: 30; scrollbar-width: thin; }
+	.mz-side-logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; text-decoration: none; color: var(--nw-fg); font: 700 17px/1.1 var(--nw-font-head); }
+	.mz-side-logo small { display: block; margin-top: 3px; font: 500 12px/1.2 var(--nw-font-body, inherit); color: var(--nw-muted); }
+	.mz-side-sec { padding: 16px 10px 6px; font: 600 11px/1 var(--nw-font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--nw-faint); }
+	.mz-side-nav { display: grid; gap: 1px; }
+	.mz-side-link { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 9px; background: none; color: var(--nw-muted); font: 500 14px/1.2 var(--nw-font-body, inherit); text-align: left; text-decoration: none; cursor: pointer; transition: background-color .15s, color .15s; }
+	.mz-side-link .nw-ic { --nw-is: 18px; }
+	.mz-side-link:hover { background: var(--nw-field); color: var(--nw-fg); }
+	.mz-side-link.nw-on { background: var(--nw-field); color: var(--nw-fg); font-weight: 600; }
+	.mz-side-link.nw-on .nw-ic { color: var(--nw-accent); }
+	.mz-side-n { font: 600 12px/1 var(--nw-font-head); color: var(--nw-faint); }
+	.mz-side-link.nw-on .mz-side-n, .mz-side-link:hover .mz-side-n { color: var(--nw-muted); }
+	.mz-side-link .nw-grow { flex: 1; min-width: 0; }
+	.mz-side-dot { width: 8px; height: 8px; margin: 0 5px; border-radius: 50%; background: var(--nw-c); flex: none; }
+	.mz-side-foot { margin-top: auto; padding-top: 16px; display: grid; gap: 10px; }
+	.mz-side-tools { display: flex; gap: 4px; padding: 0 4px; }
+	.mz-side-tool { padding: 5px 8px; border: 0; border-radius: 7px; background: none; color: var(--nw-faint); font: 500 12.5px/1 var(--nw-font-body, inherit); text-decoration: none; cursor: pointer; }
+	.mz-side-tool:hover { background: var(--nw-field); color: var(--nw-fg); }
+	.mz-side-me { display: flex; align-items: center; gap: 10px; padding: 10px 6px 0 8px; border-top: 1px solid var(--nw-line); }
+	.mz-side-av { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--nw-field); font: 700 13px/1 var(--nw-font-head); }
+	.mz-side-me b { display: block; font: 600 13.5px/1.2 var(--nw-font-head); }
+	.mz-side-me small { font-size: 12px; color: var(--nw-muted); }
+	#nw-main.nw-wrap { max-width: 1240px; padding: 30px 36px 60px; margin: 0 auto; }
+}

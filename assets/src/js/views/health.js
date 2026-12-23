@@ -889,7 +889,7 @@ export function editTargets() {
 
 /** Today: how many sessions this week (used by Today and Review). */
 export const weekSessions = () => thisWeekSessions().length;
-export { weekStart, sessions, weights };
+export { weekStart, sessions, weights, dayTotals };
 export const lastDayStart = () => dayStart( Date.now() );
 
 /* ================= Groceries (owner, 2026-12-18) =================

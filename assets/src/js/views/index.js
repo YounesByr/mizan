@@ -487,6 +487,7 @@ function openMore() {
 
 export function mountViews() {
 	window.addEventListener( 'mz:more', openMore );
+	window.addEventListener( 'mz:repaint', () => rerender() );
 	window.addEventListener( 'mz:import', openImport );
 	window.addEventListener( 'mz:export', runExport );
 	main = document.getElementById( 'nw-main' );

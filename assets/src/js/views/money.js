@@ -24,7 +24,7 @@ export const WISH_CATS = () => [
 	[ 'other', __( 'Other', 'mizan' ), 'tag', 'slate' ],
 ];
 const catOf = ( k ) => WISH_CATS().find( ( c ) => c[ 0 ] === k ) || WISH_CATS()[ 9 ];
-const MAD = ( n ) => Math.round( n ).toLocaleString() + ' MAD';
+export const MAD = ( n ) => Math.round( n ).toLocaleString() + ' MAD';
 const num = ( v ) => Number( String( v || '' ).replace( /[^0-9.]/g, '' ) ) || 0;
 const btn = ( act, label, icon, cls = '', data = '' ) => `<button class="nw-btn${ cls ? ' ' + cls : '' }" type="button" data-act="${ act }"${ data }>${ icon ? ic( icon, 15 ) : '' }${ esc( label ) }</button>`;
 const catIcon = ( k ) => {

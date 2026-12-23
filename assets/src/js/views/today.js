@@ -9,7 +9,9 @@ import { __, _n, sprintf } from '../lib/i18n.js';
 import { esc, dayStart } from '../lib/format.js';
 import { inStatus, nowLimit, tasks, items, areaChip, dueHTML, prio, checkBtn, AREAS, col, cpair } from './model.js';
 import { weekStats } from './review.js';
-import { wishes, WISH_CATS } from './money.js';
+import { wishes, WISH_CATS, monthTotals, MAD } from './money.js';
+import { weekSessions, dayTotals } from './health.js';
+import { gymGoal, setting, todayISO } from './model.js';
 
 export function viewToday() {
 	const limit = nowLimit();
@@ -85,6 +87,30 @@ export function viewToday() {
 	return (
 		`<div class="nw-view-head"><div><h1>${ esc( __( 'Today', 'mizan' ) ) }</h1><p>${ esc( sprintf( /* translators: %s: today's date. */ __( '%s. Three things at a time. Everything else waits in Next.', 'mizan' ), date ) ) }</p></div>` +
 		`<div class="nw-acts"><button class="nw-btn" type="button" data-act="new-task" data-status="next">${ ic( 'plus', 15 ) }${ esc( __( 'New task', 'mizan' ) ) }</button></div></div>` +
+		strip() +
 		`<div class="nw-focus"><div class="nw-stack">${ left }</div><div class="nw-stack nw-side">${ right }</div></div>`
+	);
+}
+
+/* Overview numbers (owner, 2026-12-23): the four that tell how the week goes. */
+function strip() {
+	const gym = weekSessions();
+	const goal = gymGoal();
+	const m = monthTotals();
+	const left = m.inc - m.out;
+	const kcal = Math.round( dayTotals( todayISO() ).kcal );
+	const kGoal = setting( 'kcal' ) || 2400;
+	const open = tasks().filter( ( t ) => t.status !== 'done' && t.status !== 'inbox' ).length;
+	const inbox = inStatus( 'inbox' ).length;
+	const pct = ( a, b ) => Math.max( 0, Math.min( 100, b ? ( a / b ) * 100 : 0 ) );
+	const kpi = ( href, label, big, small, sub, bar ) =>
+		`<a class="nw-kpi mz-okpi" href="${ href }"><span class="mz-okl">${ esc( label ) }</span><b class="nw-tnum">${ big }${ small ? `<small> / ${ esc( small ) }</small>` : '' }</b>${ bar === undefined ? '' : `<i class="nw-pbar"><i style="width:${ bar }%"></i></i>` }<small>${ esc( sub ) }</small></a>`;
+	return (
+		`<div class="nw-kpis mz-ostrip">` +
+		kpi( '#health', __( 'Gym this week', 'mizan' ), gym, String( goal ), gym >= 3 ? __( 'minimum reached', 'mizan' ) : sprintf( __( '%d more to the minimum of 3', 'mizan' ), 3 - gym ), pct( gym, goal ) ) +
+		kpi( '#health', __( 'Calories today', 'mizan' ), kcal.toLocaleString(), kGoal.toLocaleString(), __( 'from today’s planned meals', 'mizan' ), pct( kcal, kGoal ) ) +
+		kpi( '#money', __( 'Money left', 'mizan' ), `<em class="mz-okv${ left < 0 ? ' mz-neg' : '' }">${ esc( MAD( left ) ) }</em>`, '', sprintf( __( '%1$s in · %2$s out this month', 'mizan' ), MAD( m.inc ), MAD( m.out ) ) ) +
+		kpi( '#board', __( 'Open tasks', 'mizan' ), open, '', inbox ? sprintf( _n( '%d in the inbox to sort', '%d in the inbox to sort', inbox, 'mizan' ), inbox ) : __( 'inbox is clear', 'mizan' ) ) +
+		`</div>`
 	);
 }
