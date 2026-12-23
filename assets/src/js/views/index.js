@@ -467,8 +467,8 @@ function openMore() {
 				: '';
 	openDialog(
 		__( 'More', 'mizan' ),
-		`<div class="nw-list mz-more">${ MORE().map( link ).join( '' ) }</div>` +
-			`<div class="nw-list mz-more">${ act( 'import', __( 'Import', 'mizan' ), 'upload-simple' ) }${ act( 'export', __( 'Export (backup)', 'mizan' ), 'download-simple' ) }<a class="nw-row mz-more-row" href="${ esc( window.mizan.adminUrl ) }">${ ic( 'arrow-square-out', 20 ) }<span class="nw-grow">WordPress</span></a></div>` +
+		`<div class="nw-list mz-morelist">${ MORE().map( link ).join( '' ) }</div>` +
+			`<div class="nw-list mz-morelist">${ act( 'import', __( 'Import', 'mizan' ), 'upload-simple' ) }${ act( 'export', __( 'Export (backup)', 'mizan' ), 'download-simple' ) }<a class="nw-row mz-more-row" href="${ esc( window.mizan.adminUrl ) }">${ ic( 'arrow-square-out', 20 ) }<span class="nw-grow">WordPress</span></a></div>` +
 			install,
 		async () => true
 	);

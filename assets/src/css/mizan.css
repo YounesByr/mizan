@@ -543,7 +543,7 @@ button.mz-setn:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--nw-c-gold)
 .mz-sesrow:hover .nw-iconbtn, .mz-sesrow .nw-iconbtn:focus-visible { opacity: 1; }
 
 /* ================= Phone (1.2.0) ================= */
-.mz-more { display: grid; grid-template-columns: 1fr; margin-bottom: 12px; }
+.mz-morelist { display: grid; grid-template-columns: 1fr; margin-bottom: 12px; }
 .mz-more-row { gap: 14px; padding: 13px 14px; font: 600 15px/1.2 var(--nw-font-head); color: var(--nw-fg); text-decoration: none; width: 100%; border: 0; background: none; text-align: left; cursor: pointer; }
 .mz-more-row.nw-on { color: var(--nw-accent-ink); }
 .mz-more-tip { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--nw-sunken); color: var(--nw-muted); font-size: 13.5px; line-height: 1.45; }
@@ -704,24 +704,13 @@ html.mz-lb-open { overflow: hidden; }
 
 .mz-txmore { margin: 8px auto 0; display: flex; }
 
-/* Overview cards: Goals + Coming up (owner, 2026-12-23) */
-.mz-ocards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
-.mz-ocard { display: flex; flex-direction: column; }
-.mz-ocard > h3 span { font-weight: 400; }
-.mz-ocard .mz-more { margin-top: auto; padding-top: 10px; }
-.mz-ogoal { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; row-gap: 8px; width: 100%; padding: 10px 8px; border-radius: 8px; text-align: start; }
-.mz-ogoal .nw-dot { background: var(--nw-c); }
-.mz-ogoal b, .mz-orow b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mz-ogoal small, .mz-orow small { display: block; color: var(--nw-muted); font-size: 12px; margin-top: 2px; }
-.mz-ogoal .nw-grow { min-width: 0; }
-.mz-ogp { font-size: 13px; color: var(--nw-muted); }
-.mz-ogoal .nw-pbar { grid-column: 2 / 4; display: block; }
-.mz-ogoal .nw-pbar > i { background: var(--nw-c); }
+/* Today: Coming up, under the inbox (owner, 2026-12-23) */
+.mz-ocard .nw-panel { padding: 8px; }
 .mz-orow { display: flex; align-items: center; gap: 6px; }
 .mz-orow > .mz-rowbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 8px; text-align: start; }
+.mz-orow > .mz-rowbtn:hover { background: var(--nw-field); }
 .mz-orow .nw-grow { min-width: 0; flex: 1; }
+.mz-orow b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mz-orow small { display: block; color: var(--nw-muted); font-size: 12px; margin-top: 2px; }
 .mz-orow small.nw-late { color: var(--nw-danger); }
 .mz-orow small.nw-soon { color: var(--nw-warn); }
-@media (max-width: 760px) { .mz-ocards { grid-template-columns: 1fr; } }
-.mz-ogoal:hover, .mz-orow > .mz-rowbtn:hover { background: var(--nw-field); }
-.mz-ocard .mz-more { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; }

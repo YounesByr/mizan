@@ -326,7 +326,7 @@ const nextDue = ( due, every ) => {
 	return iso( d );
 };
 
-/* Overview card (owner, 2026-12-23): what comes due in the next 30 days,
+/* Today card, under the inbox (owner, 2026-12-23): what comes due in the next 30 days,
  * soonest first, late ones on top. "Paid" works here as on Money. */
 export function recurCard() {
 	const soon = recurs()
@@ -345,7 +345,7 @@ export function recurCard() {
 	const body = soon.length
 		? soon.map( row ).join( '' )
 		: `<div class="nw-empty">${ ic( 'calendar-check' ) }${ esc( __( 'Nothing due in the next 30 days.', 'mizan' ) ) }</div>`;
-	return `<section class="nw-panel mz-ocard"><h3>${ esc( __( 'Coming up', 'mizan' ) ) }<span>${ esc( sprintf( __( '≈ %s a month', 'mizan' ), MAD( recurMonthly() ) ) ) }</span></h3>${ body }<a class="mz-more" href="#money">${ esc( __( 'All recurring', 'mizan' ) ) }${ ic( 'arrow-right', 14 ) }</a></section>`;
+	return `<section class="mz-ocard"><div class="nw-label">${ esc( __( 'Coming up', 'mizan' ) ) }<span class="nw-n nw-tnum">${ esc( sprintf( __( '≈ %s a month', 'mizan' ), MAD( recurMonthly() ) ) ) }</span></div><div class="nw-panel">${ body }</div><a class="mz-more" href="#money">${ esc( __( 'All recurring', 'mizan' ) ) }${ ic( 'arrow-right', 14 ) }</a></section>`;
 }
 
 function recurSection() {
