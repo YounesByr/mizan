@@ -703,3 +703,25 @@ html.mz-lb-open { overflow: hidden; }
 }
 
 .mz-txmore { margin: 8px auto 0; display: flex; }
+
+/* Overview cards: Goals + Coming up (owner, 2026-12-23) */
+.mz-ocards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+.mz-ocard { display: flex; flex-direction: column; }
+.mz-ocard > h3 span { font-weight: 400; }
+.mz-ocard .mz-more { margin-top: auto; padding-top: 10px; }
+.mz-ogoal { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; row-gap: 8px; width: 100%; padding: 10px 8px; border-radius: 8px; text-align: start; }
+.mz-ogoal .nw-dot { background: var(--nw-c); }
+.mz-ogoal b, .mz-orow b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mz-ogoal small, .mz-orow small { display: block; color: var(--nw-muted); font-size: 12px; margin-top: 2px; }
+.mz-ogoal .nw-grow { min-width: 0; }
+.mz-ogp { font-size: 13px; color: var(--nw-muted); }
+.mz-ogoal .nw-pbar { grid-column: 2 / 4; display: block; }
+.mz-ogoal .nw-pbar > i { background: var(--nw-c); }
+.mz-orow { display: flex; align-items: center; gap: 6px; }
+.mz-orow > .mz-rowbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 8px; text-align: start; }
+.mz-orow .nw-grow { min-width: 0; flex: 1; }
+.mz-orow small.nw-late { color: var(--nw-danger); }
+.mz-orow small.nw-soon { color: var(--nw-warn); }
+@media (max-width: 760px) { .mz-ocards { grid-template-columns: 1fr; } }
+.mz-ogoal:hover, .mz-orow > .mz-rowbtn:hover { background: var(--nw-field); }
+.mz-ocard .mz-more { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; }

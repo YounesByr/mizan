@@ -326,6 +326,28 @@ const nextDue = ( due, every ) => {
 	return iso( d );
 };
 
+/* Overview card (owner, 2026-12-23): what comes due in the next 30 days,
+ * soonest first, late ones on top. "Paid" works here as on Money. */
+export function recurCard() {
+	const soon = recurs()
+		.filter( ( r ) => ! ended( r ) && r.due && days( r.due ) <= 30 )
+		.sort( ( a, b ) => a.due.localeCompare( b.due ) )
+		.slice( 0, 5 );
+	const when = ( n, d ) => ( n < 0 ? sprintf( __( 'Late · %s', 'mizan' ), fmt( d ) ) : n === 0 ? __( 'Due today', 'mizan' ) : n === 1 ? __( 'Tomorrow', 'mizan' ) : sprintf( __( 'In %d days', 'mizan' ), n ) );
+	const row = ( r ) => {
+		const [ , cn, , cc, emoji ] = recurCat( r.cat );
+		const n = days( r.due );
+		const cls = n < 0 ? ' nw-late' : n <= 3 ? ' nw-soon' : '';
+		const amt = r.amount ? `${ Math.round( r.amount ).toLocaleString() } MAD` : '';
+		const pay = r.amount ? `<button class="nw-iconbtn nw-sqbtn" type="button" data-act="rc-pay" data-id="${ r.id }" title="${ esc( __( 'Paid', 'mizan' ) ) }" aria-label="${ esc( sprintf( __( 'Mark %s paid', 'mizan' ), r.name ) ) }">${ ic( 'check', 15 ) }</button>` : '';
+		return `<div class="mz-orow"><button class="mz-rowbtn" type="button" data-act="rc-edit" data-id="${ r.id }"><span class="mz-rcic" style="${ cpair( cc ) }" title="${ esc( cn ) }">${ r.imgUrl ? `<img src="${ esc( r.imgUrl ) }" alt="">` : emoji }</span><span class="nw-grow"><b>${ esc( r.name ) }</b><small class="nw-due${ cls }">${ esc( when( n, r.due ) ) }</small></span><span class="mz-rcamt nw-tnum">${ amt }</span></button>${ pay }</div>`;
+	};
+	const body = soon.length
+		? soon.map( row ).join( '' )
+		: `<div class="nw-empty">${ ic( 'calendar-check' ) }${ esc( __( 'Nothing due in the next 30 days.', 'mizan' ) ) }</div>`;
+	return `<section class="nw-panel mz-ocard"><h3>${ esc( __( 'Coming up', 'mizan' ) ) }<span>${ esc( sprintf( __( '≈ %s a month', 'mizan' ), MAD( recurMonthly() ) ) ) }</span></h3>${ body }<a class="mz-more" href="#money">${ esc( __( 'All recurring', 'mizan' ) ) }${ ic( 'arrow-right', 14 ) }</a></section>`;
+}
+
 function recurSection() {
 	const list = recurs().slice().sort( ( a, b ) => ended( a ) - ended( b ) || ( a.due || '9' ).localeCompare( b.due || '9' ) );
 	const due = ( r ) => {

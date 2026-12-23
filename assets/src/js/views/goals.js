@@ -39,6 +39,25 @@ export function viewGoals() {
 	);
 }
 
+/* Overview card (owner, 2026-12-23): the open goals, least done first, so
+ * the ones that need a push are on top. One line each: area dot, title,
+ * where you are, a bar. */
+export function goalsCard() {
+	const open = items( 'goal' )
+		.filter( ( g ) => ( g.progress || 0 ) < 100 )
+		.sort( ( a, b ) => ( a.progress || 0 ) - ( b.progress || 0 ) );
+	const all = items( 'goal' );
+	const avg = all.length ? Math.round( all.reduce( ( s, g ) => s + ( g.progress || 0 ), 0 ) / all.length ) : 0;
+	const row = ( g ) => {
+		const a = area( g.area ) || {};
+		return `<button class="mz-ogoal mz-rowbtn" type="button" data-act="g-edit" data-id="${ g.id }" style="--nw-c:${ col( a.color || 'slate' ) }"><span class="nw-dot"></span><span class="nw-grow"><b>${ esc( g.title ) }</b><small>${ esc( g.measure || a.label || '' ) }</small></span><span class="nw-tnum mz-ogp">${ Math.round( g.progress || 0 ) }%</span><i class="nw-pbar"><i style="width:${ Math.min( 100, g.progress || 0 ) }%"></i></i></button>`;
+	};
+	const body = open.length
+		? open.slice( 0, 5 ).map( row ).join( '' )
+		: `<div class="nw-empty">${ ic( 'flag' ) }${ esc( all.length ? __( 'Every goal is done. Set the next one.', 'mizan' ) : __( 'No goals yet.', 'mizan' ) ) }</div>`;
+	return `<section class="nw-panel mz-ocard"><h3>${ esc( __( 'Goals', 'mizan' ) ) }<span>${ esc( sprintf( __( '%d%% overall', 'mizan' ), avg ) ) }</span></h3>${ body }<a class="mz-more" href="#goals">${ esc( open.length > 5 ? sprintf( __( 'All %d goals', 'mizan' ), open.length ) : __( 'All goals', 'mizan' ) ) }${ ic( 'arrow-right', 14 ) }</a></section>`;
+}
+
 export function editGoal( id, areaKey ) {
 	const g = id ? item( id ) : { area: areaKey || 'work', title: '', horizon: 'near', progress: 0, measure: '', next: '' };
 	openForm( {
