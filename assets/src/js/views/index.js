@@ -516,6 +516,20 @@ function openMore() {
 export function mountViews() {
 	window.addEventListener( 'mz:more', openMore );
 	window.addEventListener( 'mz:repaint', () => rerender() );
+	// Today's numbers open the right Health tab (owner, 2026-12-24): Gym →
+	// Workout, Calories → Meals, not whichever tab was open last.
+	document.addEventListener( 'click', ( e ) => {
+		const a = e.target.closest( '[data-htab]' );
+		if ( a ) {
+			const [ tab, sub ] = a.dataset.htab.split( ':' );
+			H.ui.tab = tab;
+			if ( tab === 'workout' ) {
+				H.ui.wk = sub;
+			} else if ( tab === 'meals' ) {
+				H.ui.meal = sub;
+			}
+		}
+	}, true );
 	window.addEventListener( 'mz:import', openImport );
 	window.addEventListener( 'mz:export', runExport );
 	main = document.getElementById( 'nw-main' );
