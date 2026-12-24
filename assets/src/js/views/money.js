@@ -59,7 +59,7 @@ export function viewMoney() {
 	const more = txs().length > 5 ? `<button class="nw-btn nw-sm nw-ghost mz-txmore" type="button" data-act="tx-all">${ esc( ui.allTx ? __( 'Show less', 'mizan' ) : sprintf( __( 'Show all %d', 'mizan' ), txs().length ) ) }${ ic( ui.allTx ? 'caret-up' : 'caret-down', 14 ) }</button>` : '';
 	return (
 		`<div class="nw-view-head"><div><h1>${ esc( __( 'Money', 'mizan' ) ) }</h1><p>${ esc( sprintf( /* translators: %s: month. */ __( '%s. Log income after each delivery shift, spending as it happens.', 'mizan' ), monthName ) ) }</p></div><div class="nw-acts">${ btn( 'tx-new', __( 'Expense', 'mizan' ), 'plus', '', ' data-v="out"' ) }${ btn( 'tx-new', __( 'Income', 'mizan' ), 'plus', 'nw-primary', ' data-v="in"' ) }</div></div>` +
-		`<div class="nw-kpis" style="margin-top:0"><div class="nw-kpi"><span>${ esc( __( 'Income', 'mizan' ) ) }</span><b>${ MAD( t.inc ) }</b><small>${ esc( __( 'this month', 'mizan' ) ) }</small></div><div class="nw-kpi"><span>${ esc( __( 'Spent', 'mizan' ) ) }</span><b>${ MAD( t.out ) }</b><small>${ esc( sprintf( __( 'logged on %d days', 'mizan' ), t.days ) ) }</small></div><div class="nw-kpi"><span>${ esc( __( 'Left', 'mizan' ) ) }</span><b${ t.inc - t.out < 0 ? ' class="mz-neg"' : '' }>${ MAD( t.inc - t.out ) }</b><small>${ esc( __( 'income − spent', 'mizan' ) ) }</small></div><div class="nw-kpi"><span>${ esc( __( 'Debts', 'mizan' ) ) }</span><b>${ MAD( debtLeft() ) }</b><small>${ esc( sprintf( __( 'of %s', 'mizan' ), MAD( totalDebt ) ) ) }</small></div></div>` +
+		`<div class="nw-kpis" style="margin-top:0"><div class="nw-kpi"><span>${ esc( __( 'Income', 'mizan' ) ) }</span><b>${ MAD( t.inc ) }</b><small>${ esc( __( 'this month', 'mizan' ) ) }</small></div><div class="nw-kpi"><span>${ esc( __( 'Spent', 'mizan' ) ) }</span><b>${ MAD( t.out ) }</b><small>${ esc( sprintf( __( 'logged on %d days', 'mizan' ), t.days ) ) }</small></div><div class="nw-kpi"><span>${ esc( __( 'Left', 'mizan' ) ) }</span><b${ t.inc - t.out < 0 ? ' class="mz-neg"' : '' }>${ MAD( t.inc - t.out ) }</b><small>${ esc( __( 'income − spent', 'mizan' ) ) } · <button class="mz-linkbtn" type="button" data-act="tx-check">${ esc( __( 'Check against my cash', 'mizan' ) ) }</button></small></div><div class="nw-kpi"><span>${ esc( __( 'Debts', 'mizan' ) ) }</span><b>${ MAD( debtLeft() ) }</b><small>${ esc( sprintf( __( 'of %s', 'mizan' ), MAD( totalDebt ) ) ) }</small></div></div>` +
 		`<div class="nw-two-col"><div class="nw-panel"><h3>${ esc( __( 'Recent', 'mizan' ) ) }<span>${ txs().length }</span></h3>${ recent.length ? `<div class="nw-log">${ recent.map( tx ).join( '' ) }</div>${ more }` : `<div class="nw-empty">${ ic( 'wallet' ) }${ esc( __( 'Nothing logged yet. Add today’s delivery income.', 'mizan' ) ) }</div>` }</div>` +
 		`<div class="nw-panel"><h3>${ esc( __( 'Debts', 'mizan' ) ) }<span><button class="nw-btn nw-sm nw-ghost" type="button" data-act="debt-new">${ ic( 'plus', 14 ) }${ esc( __( 'Debt', 'mizan' ) ) }</button></span></h3>${
 			debts().length
@@ -235,6 +235,36 @@ function buyWish( id ) {
 				txId = t && t.id ? t.id : 0;
 			}
 			return saveItem( 'wish', id, { boughtOn: v.date, boughtPaid: v.paid, boughtTx: txId }, __( 'Bought. Enjoy it.', 'mizan' ) );
+		},
+	} );
+}
+
+/* Check against cash (owner, 2026-12-24). The app only knows what was
+ * logged, so "Left" drifts when something is not. Enter what you really
+ * have; the gap is logged as one entry, "Unlogged spending" (or income),
+ * so the numbers match again and the gap stays visible in Recent. */
+export function checkCash() {
+	const t = monthTotals();
+	const left = Math.round( t.inc - t.out );
+	openForm( {
+		title: __( 'Check against my cash', 'mizan' ),
+		fields: [
+			{ type: 'html', html: `<p class="mz-tgt" style="margin:0 0 4px">${ esc( sprintf( __( 'Mizan says %s is left this month. How much do you really have?', 'mizan' ), MAD( left ) ) ) }</p>` },
+			{ name: 'real', label: __( 'What I really have (MAD)', 'mizan' ), type: 'number', step: 1, required: true, autofocus: true },
+		],
+		values: { real: '' },
+		save: ( v ) => {
+			const gap = left - Math.round( Number( v.real ) || 0 );
+			if ( ! gap ) {
+				return Promise.resolve( true );
+			}
+			return saveItem( 'tx', null, {
+				dir: gap > 0 ? 'out' : 'in',
+				amount: Math.abs( gap ),
+				label: gap > 0 ? __( 'Unlogged spending', 'mizan' ) : __( 'Unlogged income', 'mizan' ),
+				cat: __( 'Unlogged', 'mizan' ),
+				date: todayISO(),
+			}, sprintf( gap > 0 ? __( '%s of spending was not logged. Added, so Left matches your cash.', 'mizan' ) : __( '%s of income was not logged. Added, so Left matches your cash.', 'mizan' ), MAD( Math.abs( gap ) ) ) );
 		},
 	} );
 }

@@ -714,3 +714,23 @@ html.mz-lb-open { overflow: hidden; }
 .mz-orow small { display: block; color: var(--nw-muted); font-size: 12px; margin-top: 2px; }
 .mz-orow small.nw-late { color: var(--nw-danger); }
 .mz-orow small.nw-soon { color: var(--nw-warn); }
+
+/* Program order + exercise filter + cash check (1.7.0) */
+.mz-pexi header .mz-grip { cursor: grab; margin-right: -4px; opacity: .55; }
+.mz-pexi:hover header .mz-grip { opacity: 1; }
+.mz-pexi.nw-dragging { opacity: .5; }
+.mz-pmv[disabled] { opacity: .3; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .mz-pexi header .mz-pmv { opacity: 0; } .mz-pexi:hover header .mz-pmv:not([disabled]), .mz-pexi header .mz-pmv:focus-visible { opacity: 1; } }
+@media (pointer: coarse) { .mz-pexi header .mz-grip { display: none; } }
+.mz-xfil { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 12px; margin-bottom: 4px; scrollbar-width: none; }
+.mz-xfil button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--nw-line); border-radius: 999px; background: none; color: var(--nw-muted); font: 500 13px/1 var(--nw-font-head); cursor: pointer; }
+.mz-xfil button:hover { background: var(--nw-field); color: var(--nw-fg); }
+.mz-xfil button.nw-on { background: var(--nw-fg); border-color: var(--nw-fg); color: var(--nw-bg); }
+.mz-xfil .mz-cn { opacity: .6; font-size: 12px; }
+.mz-picklist .nw-row[hidden] { display: none; }
+.mz-linkbtn { border: 0; background: none; padding: 0; font: inherit; color: var(--nw-accent-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.mz-side-install { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--nw-line); border-radius: 10px; background: var(--nw-card); color: var(--nw-fg); font: inherit; text-align: left; cursor: pointer; --nw-is: 18px; }
+.mz-side-install:hover { background: var(--nw-field); }
+.mz-side-install b { display: block; font: 600 13.5px/1.2 var(--nw-font-head); }
+.mz-side-install small { display: block; color: var(--nw-muted); font-size: 12px; margin-top: 2px; }
+.mz-side-install .nw-swap { color: var(--nw-accent-ink); }

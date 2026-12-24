@@ -230,11 +230,12 @@ export function programBody() {
 	return (
 		`<div class="nw-label" style="margin-top:22px">${ esc( sprintf( __( '%d exercises', 'mizan' ), rows.length ) ) }${ btn( 'wk-plan-add', __( 'Add exercise', 'mizan' ), 'plus', 'nw-sm nw-primary' ).replace( 'class="nw-btn', 'style="letter-spacing:0;text-transform:none" class="nw-btn' ) }</div>` +
 		( rows.length
-			? `<div class="mz-pex">${ rows
+			? `<div class="mz-pex" data-pzone>${ rows
 				.map( ( r, i ) => {
 					const e = item( r.exId ) || { name: exName( r.exId ), muscles: [] };
 					const rir = String( r.rir || '2,2,2,1' ).split( ',' ).map( ( x ) => x.trim() );
-					return `<article class="nw-panel mz-pexi"><header><span class="mz-pxi">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'image', 20 ) }</span><div class="nw-grow"><b>${ esc( e.name ) }</b></div><button class="nw-iconbtn nw-sqbtn" type="button" data-act="wk-plan-edit" data-v="${ i }" aria-label="${ esc(
+					const mv = ( dir, icon, label, off ) => `<button class="nw-iconbtn nw-sqbtn mz-pmv" type="button" data-act="wk-plan-move" data-v="${ i }:${ dir }" aria-label="${ esc( sprintf( label, e.name ) ) }"${ off ? ' disabled' : '' }>${ ic( icon, 16 ) }</button>`;
+					return `<article class="nw-panel mz-pexi" draggable="true" data-pdrag data-v="${ i }"><header><span class="mz-grip" aria-hidden="true" title="${ esc( __( 'Drag to reorder', 'mizan' ) ) }">${ ic( 'dots-six-vertical' ) }</span><span class="mz-pxi">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'image', 20 ) }</span><div class="nw-grow"><b>${ esc( e.name ) }</b></div>${ mv( -1, 'arrow-up', __( 'Move %s up', 'mizan' ), i === 0 ) }${ mv( 1, 'arrow-down', __( 'Move %s down', 'mizan' ), i === rows.length - 1 ) }<button class="nw-iconbtn nw-sqbtn" type="button" data-act="wk-plan-edit" data-v="${ i }" aria-label="${ esc(
 						sprintf( __( 'Edit %s', 'mizan' ), e.name )
 					) }">${ ic( 'dots-three-vertical', 16 ) }</button></header><div class="mz-weeks">${ [ 0, 1, 2, 3 ]
 						.map( ( w ) => `<div class="mz-week1"><b>${ esc( sprintf( __( 'Week %d', 'mizan' ), w + 1 ) ) }</b>${ Array.from( { length: r.sets || 3 }, ( _, k ) => `<div class="mz-wset"><span class="mz-setn">${ k + 1 }</span><span>${ esc( ( r.reps || '8–12' ) + ' ' + __( 'reps', 'mizan' ) ) }</span>${ rirBadge( rir[ w ] ?? rir[ rir.length - 1 ] ) }</div>` ).join( '' ) }</div>` )
@@ -243,6 +244,57 @@ export function programBody() {
 				.join( '' ) }</div>`
 			: empty( 'barbell', __( 'No exercises on this day', 'mizan' ), __( 'Add the exercises you do, with sets, reps and RIR.', 'mizan' ) ) )
 	);
+}
+
+
+/* Program order (owner, 2026-12-24): drag a card on a computer, or the
+ * up / down arrows anywhere (touch screens have no drag and drop). */
+export function movePlanRow( from, to ) {
+	const d = days()[ ui.progDay ];
+	const rows = ( ( d && d.exercises ) || [] ).slice();
+	if ( ! d || from === to || to < 0 || to >= rows.length ) {
+		return;
+	}
+	rows.splice( to, 0, rows.splice( from, 1 )[ 0 ] );
+	saveItem( 'day', d.id, { exercises: rows } );
+}
+
+export function wireProgramDrag( root ) {
+	const zone = root.querySelector( '[data-pzone]' );
+	if ( ! zone ) {
+		return;
+	}
+	let dragEl = null;
+	zone.addEventListener( 'dragstart', ( e ) => {
+		dragEl = e.target.closest( '[data-pdrag]' );
+		if ( dragEl ) {
+			dragEl.classList.add( 'nw-dragging' );
+			e.dataTransfer.effectAllowed = 'move';
+			try {
+				e.dataTransfer.setData( 'text/plain', dragEl.dataset.v );
+			} catch ( x ) {}
+		}
+	} );
+	zone.addEventListener( 'dragover', ( e ) => {
+		const over = dragEl && e.target.closest( '[data-pdrag]' );
+		e.preventDefault();
+		if ( ! over || over === dragEl ) {
+			return;
+		}
+		const r = over.getBoundingClientRect();
+		zone.insertBefore( dragEl, e.clientY > r.top + r.height / 2 ? over.nextSibling : over );
+	} );
+	zone.addEventListener( 'drop', ( e ) => e.preventDefault() );
+	zone.addEventListener( 'dragend', () => {
+		if ( ! dragEl ) {
+			return;
+		}
+		dragEl.classList.remove( 'nw-dragging' );
+		const from = Number( dragEl.dataset.v );
+		const to = [ ...zone.querySelectorAll( '[data-pdrag]' ) ].indexOf( dragEl );
+		dragEl = null;
+		movePlanRow( from, to );
+	} );
 }
 
 /* ---------- workout actions ---------- */
@@ -357,40 +409,58 @@ export function finishSession() {
 	}
 }
 
+/* Muscle filter in the exercise list (owner, 2026-12-24). An exercise shows
+ * under a group when one of its muscles names it ("Front delts" counts as
+ * Shoulders, "Lats" as Back). */
+const MUSCLE_GROUPS = () => [
+	[ 'all', __( 'All', 'mizan' ), [] ],
+	[ 'biceps', __( 'Biceps', 'mizan' ), [ 'bicep', 'brachialis' ] ],
+	[ 'triceps', __( 'Triceps', 'mizan' ), [ 'tricep' ] ],
+	[ 'shoulders', __( 'Shoulders', 'mizan' ), [ 'shoulder', 'delt' ] ],
+	[ 'legs', __( 'Legs', 'mizan' ), [ 'leg', 'quad', 'hamstring', 'glute', 'calf', 'calves', 'adductor', 'abductor' ] ],
+	[ 'abs', __( 'Abs', 'mizan' ), [ 'abs', 'core', 'oblique' ] ],
+	[ 'chest', __( 'Chest', 'mizan' ), [ 'chest', 'pec' ] ],
+	[ 'back', __( 'Back', 'mizan' ), [ 'back', 'lat', 'trap', 'rhomboid' ] ],
+];
+const inGroup = ( e, key ) => {
+	const g = MUSCLE_GROUPS().find( ( x ) => x[ 0 ] === key );
+	if ( ! g || key === 'all' ) {
+		return true;
+	}
+	const ms = ( e.muscles || [] ).map( ( m ) => String( m ).toLowerCase() );
+	return ms.some( ( m ) => g[ 2 ].some( ( w ) => m.split( /[^a-z]+/ ).some( ( word ) => word.startsWith( w ) ) ) );
+};
+let pickGroup = 'all';
+
 export function pickExercise( title, onPick ) {
 	const list = items( 'exercise' );
+	const groups = MUSCLE_GROUPS().filter( ( g ) => g[ 0 ] === 'all' || list.some( ( e ) => inGroup( e, g[ 0 ] ) ) );
+	if ( ! groups.some( ( g ) => g[ 0 ] === pickGroup ) ) {
+		pickGroup = 'all';
+	}
+	const chips = list.length
+		? `<div class="mz-xfil" role="group" aria-label="${ esc( __( 'Filter by muscle', 'mizan' ) ) }">${ groups.map( ( [ k, l ] ) => `<button type="button" class="${ k === pickGroup ? 'nw-on' : '' }" aria-pressed="${ k === pickGroup }" data-group="${ k }">${ esc( l ) }<span class="mz-cn">${ k === 'all' ? list.length : list.filter( ( e ) => inGroup( e, k ) ).length }</span></button>` ).join( '' ) }</div>`
+		: '';
 	const rows = list.length
-		? `<div class="nw-list mz-picklist">${ list.map( ( e ) => `<button class="nw-row" type="button" data-pick="${ e.id }"><span class="mz-wthumb">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'barbell' ) }</span><span class="nw-grow"><b>${ esc( e.name ) }</b><small>${ esc( ( e.muscles || [] ).join( ', ' ) ) }</small></span></button>` ).join( '' ) }</div>`
+		? `<div class="nw-list mz-picklist">${ list.map( ( e ) => `<button class="nw-row" type="button" data-pick="${ e.id }"${ inGroup( e, pickGroup ) ? '' : ' hidden' }><span class="mz-wthumb">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'barbell' ) }</span><span class="nw-grow"><b>${ esc( e.name ) }</b><small>${ esc( ( e.muscles || [] ).join( ', ' ) ) }</small></span></button>` ).join( '' ) }</div>`
 		: `<div class="nw-empty">${ ic( 'barbell' ) }${ esc( __( 'No exercises yet. Create your first one.', 'mizan' ) ) }</div>`;
-	openDialog( title, rows + `<div class="nw-dlg-actions"><button class="nw-btn" type="button" data-new-ex>${ ic( 'plus', 15 ) }${ esc( __( 'New exercise', 'mizan' ) ) }</button><span class="nw-sp"></span><button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Close', 'mizan' ) ) }</button></div>`, async () => true );
+	openDialog( title, chips + rows + `<div class="nw-dlg-actions"><button class="nw-btn" type="button" data-new-ex>${ ic( 'plus', 15 ) }${ esc( __( 'New exercise', 'mizan' ) ) }</button><span class="nw-sp"></span><button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Close', 'mizan' ) ) }</button></div>`, async () => true );
 	const form = document.getElementById( 'nw-dlg-form' );
+	form.querySelectorAll( '[data-group]' ).forEach( ( b ) => b.addEventListener( 'click', () => {
+		pickGroup = b.dataset.group;
+		form.querySelectorAll( '[data-group]' ).forEach( ( x ) => {
+			x.classList.toggle( 'nw-on', x === b );
+			x.setAttribute( 'aria-pressed', String( x === b ) );
+		} );
+		form.querySelectorAll( '[data-pick]' ).forEach( ( r ) => {
+			r.hidden = ! inGroup( item( Number( r.dataset.pick ) ) || {}, pickGroup );
+		} );
+	} ) );
 	form.querySelectorAll( '[data-pick]' ).forEach( ( b ) => b.addEventListener( 'click', () => {
 		closeDialog();
 		onPick( Number( b.dataset.pick ) );
 	} ) );
 	form.querySelector( '[data-new-ex]' ).addEventListener( 'click', () => editExercise( null, ( id ) => onPick( id ) ) );
-}
-
-export function editExercise( id, then ) {
-	const e = id ? item( id ) : { name: '', muscles: [], img: 0, notes: '' };
-	openForm( {
-		title: id ? __( 'Edit exercise', 'mizan' ) : __( 'New exercise', 'mizan' ),
-		fields: [
-			{ name: 'name', label: __( 'Name', 'mizan' ), required: true, big: true, autofocus: true, placeholder: __( 'e.g. Bench press', 'mizan' ) },
-			{ name: 'img', label: __( 'Photo', 'mizan' ), type: 'image', url: e.imgUrl },
-			{ name: 'muscles', label: __( 'Muscles (one per line)', 'mizan' ), type: 'lines', placeholder: 'Chest\nTriceps' },
-			{ name: 'notes', label: __( 'Notes (form cues, video link…)', 'mizan' ), type: 'textarea' },
-		],
-		values: e,
-		save: async ( v ) => {
-			const saved = await saveItem( 'exercise', id, v );
-			if ( saved && then ) {
-				setTimeout( () => then( saved.id ), 0 );
-			}
-			return saved;
-		},
-		remove: id ? () => deleteItem( id, __( 'Deleted.', 'mizan' ) ) : null,
-	} );
 }
 
 export function editPlanRow( dayIdx, rowIdx ) {

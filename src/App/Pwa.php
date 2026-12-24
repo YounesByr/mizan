@@ -57,7 +57,6 @@ final class Pwa {
 			'start_url'        => $path . '#today',
 			'scope'            => $path,
 			'display'          => 'standalone',
-			'orientation'      => 'portrait',
 			'background_color' => '#f7f5f2',
 			'theme_color'      => '#f7f5f2',
 			'icons'            => array(

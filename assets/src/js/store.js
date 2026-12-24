@@ -12,6 +12,7 @@ export function createStore( boot ) {
 		items: {},
 		settings: {},
 		view: 'today',
+		canInstall: false,
 
 		/** Replace everything with a /sync payload. */
 		apply( payload ) {

@@ -85,6 +85,7 @@ function paint( html ) {
 	wireDrag( main );
 	M.wireWishDrag( main );
 	H.wireGroceryDrag( main );
+	H.wireProgramDrag( main );
 	H.drawWeight();
 	main.querySelectorAll( 'select[data-sub]' ).forEach( ( sel ) =>
 		sel.addEventListener( 'change', () => {
@@ -265,6 +266,11 @@ function onMore( act, el, id, v ) {
 		},
 		'wk-plan-add': () => H.editPlanRow( H.ui.progDay, null ),
 		'wk-plan-edit': () => H.editPlanRow( H.ui.progDay, Number( v ) ),
+		'wk-plan-move': () => {
+			const [ i, d ] = String( v ).split( ':' ).map( Number );
+			H.movePlanRow( i, i + d );
+		},
+		'tx-check': () => M.checkCash(),
 		'wk-day-edit': () => H.editDay( H.ui.progDay ),
 		'wk-exercises': () => H.pickExercise( __( 'Your exercises', 'mizan' ), ( exId ) => H.editExercise( exId ) ),
 		'b-range': () => re( () => ( H.ui.range = Number( v ) ) ),
@@ -447,9 +453,29 @@ async function runExport() {
 /* Phone: the More sheet (1.2.0) holds the views not in the bottom bar, plus
  * Import, Export, WordPress and, where the browser offers it, Install. */
 let installPrompt = null;
+const canInstall = ( on ) => {
+	try {
+		Alpine.store( 'mz' ).canInstall = on;
+	} catch ( x ) {}
+};
 window.addEventListener( 'beforeinstallprompt', ( e ) => {
 	e.preventDefault();
 	installPrompt = e;
+	canInstall( true );
+} );
+window.addEventListener( 'appinstalled', () => {
+	installPrompt = null;
+	canInstall( false );
+} );
+/* Desktop (owner, 2026-12-24): the sidebar's Install button. */
+window.addEventListener( 'mz:install', async () => {
+	if ( ! installPrompt ) {
+		return;
+	}
+	installPrompt.prompt();
+	await installPrompt.userChoice;
+	installPrompt = null;
+	canInstall( false );
 } );
 const standalone = () => window.matchMedia( '(display-mode: standalone)' ).matches || window.navigator.standalone === true;
 const isIos = () => /iphone|ipad|ipod/i.test( navigator.userAgent ) || ( navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 );
@@ -478,10 +504,8 @@ function openMore() {
 		b.addEventListener( 'click', async () => {
 			const what = b.dataset.more;
 			closeDialog();
-			if ( what === 'install' && installPrompt ) {
-				installPrompt.prompt();
-				await installPrompt.userChoice;
-				installPrompt = null;
+			if ( what === 'install' ) {
+				window.dispatchEvent( new CustomEvent( 'mz:install' ) );
 			} else {
 				window.dispatchEvent( new CustomEvent( 'mz:' + what ) );
 			}

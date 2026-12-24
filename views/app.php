@@ -75,6 +75,7 @@ $mizan_fav = static function ( string $file ): string {
 		</template>
 	</nav>
 	<div class="mz-side-foot">
+		<button class="mz-side-install" type="button" x-cloak x-show="$store.mz.canInstall" @click="window.dispatchEvent( new CustomEvent( 'mz:install' ) )"><span class="nw-swap" x-html="swapInner('download-simple')"></span><span class="nw-grow"><b><?php esc_html_e( 'Install Mizan', 'mizan' ); ?></b><small><?php esc_html_e( 'Its own window and Dock icon', 'mizan' ); ?></small></span></button>
 		<div class="mz-side-tools">
 			<button class="mz-side-tool" type="button" @click="window.dispatchEvent( new CustomEvent( 'mz:import' ) )"><?php esc_html_e( 'Import', 'mizan' ); ?></button>
 			<button class="mz-side-tool" type="button" @click="window.dispatchEvent( new CustomEvent( 'mz:export' ) )"><?php esc_html_e( 'Export', 'mizan' ); ?></button>
