@@ -1,13 +1,13 @@
 {
   "name": "mizan",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "private": true,
   "description": "Mizan front-end source (Alpine.js, bundled by Vite). Built on NovaWork.",
   "license": "GPL-2.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "node bin/check-actions.mjs && vite build"
   },
   "devDependencies": {
     "vite": "^8.3.8"

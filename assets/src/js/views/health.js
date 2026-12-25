@@ -463,6 +463,28 @@ export function pickExercise( title, onPick ) {
 	form.querySelector( '[data-new-ex]' ).addEventListener( 'click', () => editExercise( null, ( id ) => onPick( id ) ) );
 }
 
+export function editExercise( id, then ) {
+	const e = id ? item( id ) : { name: '', muscles: [], img: 0, notes: '' };
+	openForm( {
+		title: id ? __( 'Edit exercise', 'mizan' ) : __( 'New exercise', 'mizan' ),
+		fields: [
+			{ name: 'name', label: __( 'Name', 'mizan' ), required: true, big: true, autofocus: true, placeholder: __( 'e.g. Bench press', 'mizan' ) },
+			{ name: 'img', label: __( 'Photo', 'mizan' ), type: 'image', url: e.imgUrl },
+			{ name: 'muscles', label: __( 'Muscles (one per line)', 'mizan' ), type: 'lines', placeholder: 'Chest\nTriceps' },
+			{ name: 'notes', label: __( 'Notes (form cues, video link…)', 'mizan' ), type: 'textarea' },
+		],
+		values: e,
+		save: async ( v ) => {
+			const saved = await saveItem( 'exercise', id, v );
+			if ( saved && then ) {
+				setTimeout( () => then( saved.id ), 0 );
+			}
+			return saved;
+		},
+		remove: id ? () => deleteItem( id, __( 'Deleted.', 'mizan' ) ) : null,
+	} );
+}
+
 export function editPlanRow( dayIdx, rowIdx ) {
 	const d = days()[ dayIdx ];
 	const rows = ( d.exercises || [] ).slice();
