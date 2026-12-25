@@ -414,8 +414,8 @@ export function finishSession() {
  * Shoulders, "Lats" as Back). */
 const MUSCLE_GROUPS = () => [
 	[ 'all', __( 'All', 'mizan' ), [] ],
-	[ 'biceps', __( 'Biceps', 'mizan' ), [ 'bicep', 'brachialis' ] ],
-	[ 'triceps', __( 'Triceps', 'mizan' ), [ 'tricep' ] ],
+	// Biceps and triceps share one filter (owner, 2026-12-25).
+	[ 'arms', __( 'Arms', 'mizan' ), [ 'bicep', 'tricep', 'brachialis', 'forearm', 'arm' ] ],
 	[ 'shoulders', __( 'Shoulders', 'mizan' ), [ 'shoulder', 'delt' ] ],
 	[ 'legs', __( 'Legs', 'mizan' ), [ 'leg', 'quad', 'hamstring', 'glute', 'calf', 'calves', 'adductor', 'abductor' ] ],
 	[ 'abs', __( 'Abs', 'mizan' ), [ 'abs', 'core', 'oblique' ] ],
