@@ -10,7 +10,7 @@ import { toast } from '../lib/ui.js';
 import { store, items, item, setting, todayISO, iso, parse, fmt, cpair, gymGoal } from './model.js';
 import { saveItem, deleteItem, saveSettings, moveItem, upload } from './actions.js';
 import { openForm } from './form.js';
-import { openDialog, closeDialog } from './dialog.js';
+import { openDialog, closeDialog, onBack } from './dialog.js';
 import { openLightbox } from './lightbox.js';
 
 export const ui = { tab: 'workout', wk: 'session', exIdx: 0, progDay: 0, rirFor: null, range: 30, meal: 'day', mealCat: 'all' };
@@ -128,7 +128,7 @@ function vSession() {
 	const nt = nextTime( exId, planRow );
 	const lastDone = Math.max( 0, ...s.sets.filter( ( k ) => k.done ).map( ( k ) => k.at || 0 ) );
 
-	const strip = `<div class="mz-exstrip">${ exIds
+	const strip = `<div class="mz-exstrip" data-keepx="exstrip">${ exIds
 		.map( ( id, i ) => {
 			const e = item( id ) || {};
 			return `<button class="mz-exthumb${ i === ui.exIdx ? ' nw-on' : '' }${ exDone( id ) ? ' mz-xdone' : '' }" type="button" data-act="wk-ex" data-v="${ i }" title="${ esc( exName( id ) ) }" aria-label="${ esc( exName( id ) ) }"><span class="mz-xpic">${ e.imgUrl ? `<img src="${ esc( e.imgUrl ) }" alt="">` : ic( 'image', 22 ) }${ exDone( id ) ? `<i class="mz-xok">${ icf( 'check-circle', 18 ) }</i>` : '' }</span></button>`;
@@ -432,7 +432,9 @@ const inGroup = ( e, key ) => {
 };
 let pickGroup = 'all';
 
-export function pickExercise( title, onPick ) {
+/* manage = Your exercises: a row opens the exercise for editing and Save /
+ * Cancel come back to this list, with the same filter (owner, 2026-12-25). */
+export function pickExercise( title, onPick, manage = false ) {
 	const list = items( 'exercise' );
 	const groups = MUSCLE_GROUPS().filter( ( g ) => g[ 0 ] === 'all' || list.some( ( e ) => inGroup( e, g[ 0 ] ) ) );
 	if ( ! groups.some( ( g ) => g[ 0 ] === pickGroup ) ) {
@@ -456,11 +458,24 @@ export function pickExercise( title, onPick ) {
 			r.hidden = ! inGroup( item( Number( r.dataset.pick ) ) || {}, pickGroup );
 		} );
 	} ) );
+	const reopen = () => pickExercise( title, onPick, manage );
 	form.querySelectorAll( '[data-pick]' ).forEach( ( b ) => b.addEventListener( 'click', () => {
+		if ( manage ) {
+			editExercise( Number( b.dataset.pick ) );
+			onBack( reopen );
+			return;
+		}
 		closeDialog();
 		onPick( Number( b.dataset.pick ) );
 	} ) );
-	form.querySelector( '[data-new-ex]' ).addEventListener( 'click', () => editExercise( null, ( id ) => onPick( id ) ) );
+	form.querySelector( '[data-new-ex]' ).addEventListener( 'click', () => {
+		if ( manage ) {
+			editExercise( null );
+			onBack( reopen );
+			return;
+		}
+		editExercise( null, ( id ) => onPick( id ) );
+	} );
 }
 
 export function editExercise( id, then ) {

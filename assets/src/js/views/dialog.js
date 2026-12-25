@@ -16,6 +16,21 @@ let form = null;
 let nativeClose = null;
 let onSave = null;
 const handlers = { del: null, comment: null };
+// "Back" (owner, 2026-12-25): a form opened from a list (Your exercises)
+// returns to that list on Save, Cancel, Delete or Esc instead of closing.
+let back = null;
+export function onBack( fn ) {
+	back = fn;
+}
+const goBack = () => {
+	if ( ! back ) {
+		return false;
+	}
+	const fn = back;
+	back = null;
+	fn();
+	return true;
+};
 
 /** Set by the editors: what Delete and the comment box do. */
 export function onDelete( fn ) {
@@ -52,6 +67,11 @@ export function mountDialog() {
 			closeSel( box, true );
 			return;
 		}
+		if ( back ) {
+			e.preventDefault();
+			goBack();
+			return;
+		}
 		if ( animatesSheets() && ! e.defaultPrevented ) {
 			e.preventDefault();
 			dlg.close();
@@ -60,10 +80,12 @@ export function mountDialog() {
 	form.addEventListener( 'submit', async ( e ) => {
 		e.preventDefault();
 		if ( e.submitter && e.submitter.value === 'cancel' ) {
-			dlg.close();
+			if ( ! goBack() ) {
+				dlg.close();
+			}
 			return;
 		}
-		if ( onSave && ( await onSave( new FormData( form ) ) ) !== false ) {
+		if ( onSave && ( await onSave( new FormData( form ) ) ) !== false && ! goBack() ) {
 			dlg.close();
 		}
 	} );
@@ -123,7 +145,7 @@ export function mountDialog() {
 		}
 		if ( handlers.del ) {
 			Promise.resolve( handlers.del() ).then( ( ok ) => {
-				if ( ok ) {
+				if ( ok && ! goBack() ) {
 					dlg.close();
 				}
 			} );
@@ -138,6 +160,7 @@ export function mountDialog() {
  */
 export function openDialog( title, body, save ) {
 	handlers.del = null;
+	back = null;
 	handlers.comment = null;
 	form.innerHTML =
 		`<div class="nw-sgrab" data-grab aria-hidden="true"></div><div class="nw-dlg-head"><h2 id="nw-dlg-title">${ esc( title ) }</h2><button class="nw-iconbtn" type="submit" value="cancel" formnovalidate aria-label="${ esc( __( 'Close', 'mizan' ) ) }">${ ic( 'x', 18 ) }</button></div>` + body;

@@ -66,7 +66,24 @@ function paint( html ) {
 			before[ k ] = { w: ind.style.width, t: ind.style.transform };
 		}
 	} );
+	// Sideways strips keep their scroll across a repaint (owner, 2026-12-25:
+	// picking an exercise far along the strip jumped it back to the start).
+	const keepx = {};
+	main.querySelectorAll( '[data-keepx]' ).forEach( ( n ) => ( keepx[ n.dataset.keepx ] = n.scrollLeft ) );
 	main.innerHTML = html;
+	main.querySelectorAll( '[data-keepx]' ).forEach( ( n ) => {
+		if ( n.dataset.keepx in keepx ) {
+			n.scrollLeft = keepx[ n.dataset.keepx ];
+		}
+		const on = n.querySelector( '.nw-on' );
+		if ( on ) {
+			const a = n.getBoundingClientRect();
+			const b = on.getBoundingClientRect();
+			if ( b.left < a.left || b.right > a.right ) {
+				n.scrollLeft += b.left - a.left - ( a.width - b.width ) / 2;
+			}
+		}
+	} );
 	enhance( main );
 	main.querySelectorAll( '.nw-tabs' ).forEach( ( n ) => {
 		const was = before[ key( n ) ];
@@ -272,7 +289,7 @@ function onMore( act, el, id, v ) {
 		},
 		'tx-check': () => M.checkCash(),
 		'wk-day-edit': () => H.editDay( H.ui.progDay ),
-		'wk-exercises': () => H.pickExercise( __( 'Your exercises', 'mizan' ), ( exId ) => H.editExercise( exId ) ),
+		'wk-exercises': () => H.pickExercise( __( 'Your exercises', 'mizan' ), null, true ),
 		'b-range': () => re( () => ( H.ui.range = Number( v ) ) ),
 		'b-log': () => H.logWeight( null ),
 		'b-edit': () => H.logWeight( id ),
