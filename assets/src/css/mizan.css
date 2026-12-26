@@ -829,5 +829,10 @@ html.mz-lb-open { overflow: hidden; }
    widened on computers for its ingredient grid). */
 @media (max-width: 719px) { dialog:has(.mz-ing) { width: 100%; } }
 /* The board spans the area beside the sidebar on computers. */
-@media (min-width: 1100px) { .mz-vision { margin-inline: calc(50% - (100vw - 248px) / 2); } }
+@media (min-width: 1100px) { .mz-vision { margin-inline: calc(50% - (100vw - 248px) / 2 + 16px); margin-top: -14px; } }
+/* A small inset and rounded corners all round (owner, 2026-12-26): 16px on
+   computers, 8px on phones. */
+.mz-vision { border: 1px solid var(--nw-line); border-radius: 18px; }
+@media (max-width: 1099px) { .mz-vision { margin-inline: calc(50% - 50vw + 16px); } }
+@media (max-width: 640px) { .mz-vision { margin-inline: calc(50% - 50vw + 8px); border-radius: 14px; } }
 html, body { overflow-x: clip; }
