@@ -735,15 +735,19 @@ html.mz-lb-open { overflow: hidden; }
 .mz-side-install small { display: block; color: var(--nw-muted); font-size: 12px; margin-top: 2px; }
 .mz-side-install .nw-swap { color: var(--nw-accent-ink); }
 
+@font-face { font-family: 'Mizan Pixel'; src: url('../fonts/silkscreen-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Mizan Hand'; src: url('../fonts/caveat-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; }
 /* Vision board, top of Goals (owner, 2026-12-26). After a portfolio hero:
    the word big in a selection frame, photos taped around it like polaroids,
    on faint ruled paper. Phones: the photos wrap under the title. */
-.mz-vision { position: relative; min-height: 620px; margin: 0 0 28px; border: 1px solid var(--nw-line); border-radius: 18px; overflow: hidden;
+/* Full width and 750px tall (owner, 2026-12-26): the board leaves the
+   content column and runs edge to edge of the area beside the sidebar. */
+.mz-vision { position: relative; min-height: 750px; margin: -30px 0 28px; margin-inline: calc(50% - 50vw); border-bottom: 1px solid var(--nw-line); overflow: hidden;
 	background: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in srgb, var(--nw-fg) 6%, transparent) 31px 32px), var(--nw-surface); }
 .mz-vcenter { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -62%); z-index: 2; display: grid; justify-items: center; text-align: center; width: min(460px, 40%); }
 .mz-vtag { font: 600 12px/1 var(--nw-font-head); letter-spacing: .04em; padding: 7px 10px; border-radius: 4px; transform: rotate(-3deg); margin-bottom: 18px; color: #1c2a1f;
 	background: color-mix(in srgb, var(--nw-c-mint) 75%, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
-.mz-vtitle { position: relative; margin: 0; padding: 4px 26px 10px; border: 1.5px solid var(--nw-accent); font: 900 clamp(68px, 7.4vw, 124px)/.95 var(--nw-font-head); letter-spacing: -.05em; color: var(--nw-fg); }
+.mz-vtitle { position: relative; margin: 0; padding: 10px 28px 14px; border: 1.5px solid var(--nw-accent); font: 700 clamp(60px, 7vw, 116px)/1 'Mizan Pixel', monospace; letter-spacing: -.02em; text-transform: uppercase; color: var(--nw-fg); }
 .mz-vtitle i { position: absolute; width: 10px; height: 10px; background: var(--nw-surface); border: 1.5px solid var(--nw-accent); border-radius: 2px; }
 .mz-vtitle i:nth-of-type(1) { left: -6px; top: -6px; } .mz-vtitle i:nth-of-type(2) { right: -6px; top: -6px; }
 .mz-vtitle i:nth-of-type(3) { left: -6px; bottom: -6px; } .mz-vtitle i:nth-of-type(4) { right: -6px; bottom: -6px; }
@@ -757,14 +761,14 @@ html.mz-lb-open { overflow: hidden; }
 .mz-pol:hover, .mz-pol:focus-visible { z-index: 3; transform: rotate(0deg) scale(1.06); box-shadow: 0 2px 4px rgb(0 0 0 / .14), 0 18px 34px -10px rgb(0 0 0 / .45); outline: none; }
 .mz-pol-img { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; background: #ece9e3; color: #9a948b; }
 .mz-pol-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.mz-pol-cap { display: block; padding: 9px 4px 11px; font: 500 12.5px/1.25 var(--nw-font-body); color: #3b3731; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mz-pol-cap.mz-pol-empty { color: #a39d93; font-style: italic; }
+.mz-pol-cap { display: block; padding: 6px 4px 9px; font: 600 21px/1.1 'Mizan Hand', cursive; color: #3b3731; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mz-pol-cap.mz-pol-empty { color: #a39d93; }
 .mz-pol-add { background: color-mix(in srgb, #fdfcf9 55%, transparent); box-shadow: none; outline: 1.5px dashed color-mix(in srgb, var(--nw-fg) 25%, transparent); }
 .mz-pol-add .mz-pol-img { background: transparent; color: var(--nw-muted); }
 .mz-pol-add .mz-pol-cap { color: var(--nw-muted); }
 @media (max-width: 1280px) { .mz-pol { width: 136px; } }
 @media (max-width: 1000px) {
-	.mz-vision { min-height: 0; padding: 34px 16px 26px; }
+	.mz-vision { min-height: 0; padding: 34px 16px 26px; margin-top: -16px; }
 	.mz-vcenter { position: static; transform: none; width: auto; margin: 0 auto; }
 	.mz-vpics { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 14px; margin-top: 30px; }
 	.mz-pol { position: relative; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; width: calc(50% - 14px); max-width: 170px; }
@@ -788,8 +792,9 @@ html.mz-lb-open { overflow: hidden; }
 	.mz-ing .nw-input { font-size: 16px; height: 36px; }
 }
 
-/* Week plan cells are 3:4 like the library photos (owner, 2026-12-26). */
-.mz-wcell { min-height: 0; aspect-ratio: 3 / 4; }
+/* Meal photos are 4:5, between 3:4 and square (owner, 2026-12-26). */
+.mz-mlib .mz-meal .mz-img { aspect-ratio: 4 / 5; }
+.mz-wcell { min-height: 0; aspect-ratio: 4 / 5; }
 
 /* Wishlist grid: two columns on a phone (owner, 2026-12-26). */
 @media (max-width: 640px) {
@@ -815,3 +820,10 @@ html.mz-lb-open { overflow: hidden; }
 	.mz-recur > .nw-btn { height: 30px; padding: 0 10px; font-size: 12.5px; }
 	.mz-recurs h3 { font-size: 15px; }
 }
+
+/* Sheets on narrow screens take the full width, the meal form too (it is
+   widened on computers for its ingredient grid). */
+@media (max-width: 719px) { dialog:has(.mz-ing) { width: 100%; } }
+/* The board spans the area beside the sidebar on computers. */
+@media (min-width: 1100px) { .mz-vision { margin-inline: calc(50% - (100vw - 248px) / 2); } }
+html, body { overflow-x: clip; }

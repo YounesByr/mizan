@@ -1,18 +1,28 @@
 {
+  "fonts/caveat-latin-600-normal.woff2": {
+    "file": "assets/caveat-latin-600-normal-CBzWxhLK.woff2",
+    "src": "fonts/caveat-latin-600-normal.woff2"
+  },
+  "fonts/silkscreen-latin-700-normal.woff2": {
+    "file": "assets/silkscreen-latin-700-normal-zsHae248.woff2",
+    "src": "fonts/silkscreen-latin-700-normal.woff2"
+  },
   "img/mark.png": {
     "file": "assets/mark-HoViwGZf.png",
     "src": "img/mark.png"
   },
   "js/app.js": {
-    "file": "assets/app-BUQYpaGb.js",
+    "file": "assets/app-DhfnGjQm.js",
     "name": "app",
     "src": "js/app.js",
     "isEntry": true,
     "css": [
-      "assets/app-C3FORK6r.css"
+      "assets/app-CNf-WiHc.css"
     ],
     "assets": [
-      "assets/mark-HoViwGZf.png"
+      "assets/mark-HoViwGZf.png",
+      "assets/silkscreen-latin-700-normal-zsHae248.woff2",
+      "assets/caveat-latin-600-normal-CBzWxhLK.woff2"
     ]
   }
 }
