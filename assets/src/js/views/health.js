@@ -756,11 +756,24 @@ export const MEAL_CATS = () => [
 	[ 'dinner', __( 'Dinner', 'mizan' ), 'grape', 'fork-knife' ],
 ];
 const meals = () => items( 'meal' );
-export const totals = ( m ) =>
+/** Whole recipe: the sum of its ingredients. */
+export const recipeTotals = ( m ) =>
 	( ( m && m.ingredients ) || [] ).reduce(
 		( a, g ) => ( { kcal: a.kcal + ( Number( g.kcal ) || 0 ), protein: a.protein + ( Number( g.protein ) || 0 ), carbs: a.carbs + ( Number( g.carbs ) || 0 ), fat: a.fat + ( Number( g.fat ) || 0 ), fiber: a.fiber + ( Number( g.fiber ) || 0 ) } ),
 		{ kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
 	);
+/** Share of the recipe you eat: `eat` of `makes` portions (1 of 1 when unset). */
+export const portion = ( m ) => {
+	const makes = Math.max( 1, Number( m && m.makes ) || 1 );
+	const eat = Math.max( 0, Number( m && m.eat ) || 1 );
+	return Math.min( eat, makes ) / makes;
+};
+/** What you eat of a meal: everywhere nutrition is shown or counted. */
+export const totals = ( m ) => {
+	const t = recipeTotals( m );
+	const f = portion( m );
+	return { kcal: t.kcal * f, protein: t.protein * f, carbs: t.carbs * f, fat: t.fat * f, fiber: t.fiber * f };
+};
 const planFor = ( date, slot ) => items( 'plan' ).find( ( p ) => p.date === date && p.slot === slot ) || null;
 const dayTotals = ( date ) =>
 	MEAL_CATS().reduce(
@@ -862,12 +875,12 @@ export const setMealCat = ( v ) => {
 };
 
 export function editMeal( id, cat ) {
-	const m = id ? item( id ) : { name: '', cat: cat || 'breakfast', img: 0, video: '', ingredients: [], notes: '' };
+	const m = id ? item( id ) : { name: '', cat: cat || 'breakfast', img: 0, video: '', ingredients: [], notes: '', makes: 1, eat: 1 };
 	const ingRow = ( g = {} ) =>
 		`<div class="mz-ing"><input class="nw-input" data-g="name" placeholder="${ esc( __( 'Ingredient', 'mizan' ) ) }" value="${ esc( g.name || '' ) }"><input class="nw-input" data-g="amount" placeholder="100 g" value="${ esc( g.amount || '' ) }">${ [ 'kcal', 'protein', 'carbs', 'fat', 'fiber' ]
 			.map( ( k ) => `<label class="mz-ingn"><span>${ esc( { kcal: 'kcal', protein: __( 'Protein', 'mizan' ), carbs: __( 'Carbs', 'mizan' ), fat: __( 'Fat', 'mizan' ), fiber: __( 'Fiber', 'mizan' ) }[ k ] ) }</span><input class="nw-input" data-g="${ k }" type="number" step="any" min="0" inputmode="decimal" placeholder="0" value="${ g[ k ] || g[ k ] === 0 ? g[ k ] : '' }" aria-label="${ esc( k ) }"></label>` )
 			.join( '' ) }<button class="nw-iconbtn" type="button" data-ing-del aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 15 ) }</button></div>`;
-	const extra = `<div class="nw-field"><label>${ esc( __( 'Ingredients (values for the amount you eat)', 'mizan' ) ) }</label><div class="mz-ing mz-ing-h"><span>${ esc( __( 'Ingredient', 'mizan' ) ) }</span><span>${ esc( __( 'Amount', 'mizan' ) ) }</span><span>kcal</span><span>P</span><span>C</span><span>F</span><span>Fib</span><span></span></div><div data-ings>${ ( m.ingredients && m.ingredients.length ? m.ingredients : [ {} ] ).map( ingRow ).join( '' ) }</div><button class="nw-btn nw-sm nw-ghost" type="button" data-ing-add>${ ic( 'plus', 14 ) }${ esc( __( 'Add ingredient', 'mizan' ) ) }</button><p class="mz-hint" data-ing-total></p></div>`;
+	const extra = `<div class="nw-field"><label>${ esc( __( 'Ingredients (the whole recipe)', 'mizan' ) ) }</label><div class="mz-ing mz-ing-h"><span>${ esc( __( 'Ingredient', 'mizan' ) ) }</span><span>${ esc( __( 'Amount', 'mizan' ) ) }</span><span>kcal</span><span>P</span><span>C</span><span>F</span><span>Fib</span><span></span></div><div data-ings>${ ( m.ingredients && m.ingredients.length ? m.ingredients : [ {} ] ).map( ingRow ).join( '' ) }</div><button class="nw-btn nw-sm nw-ghost" type="button" data-ing-add>${ ic( 'plus', 14 ) }${ esc( __( 'Add ingredient', 'mizan' ) ) }</button><p class="mz-hint" data-ing-total></p></div>`;
 	const readIngs = ( form ) =>
 		[ ...form.querySelectorAll( '[data-ings] .mz-ing' ) ]
 			.map( ( row ) => {
@@ -884,16 +897,24 @@ export function editMeal( id, cat ) {
 			{ name: 'cat', label: __( 'Category', 'mizan' ), type: 'select', half: true, options: MEAL_CATS().map( ( [ k, l, c ] ) => [ k, l, ` data-color="${ c }"` ] ) },
 			{ name: 'video', label: __( 'Video link', 'mizan' ), type: 'url', half: true, placeholder: 'https://' },
 			{ name: 'notes', label: __( 'How to make it', 'mizan' ), type: 'textarea' },
+			{ name: 'makes', label: __( 'The recipe makes (portions)', 'mizan' ), type: 'number', step: 1, half: true, placeholder: '1' },
+			{ name: 'eat', label: __( 'I eat (portions)', 'mizan' ), type: 'number', step: 0.5, half: true, placeholder: '1' },
 		],
-		values: m,
+		values: Object.assign( {}, m, { makes: m.makes || 1, eat: m.eat || 1 } ),
 		extra,
-		save: ( v ) => saveItem( 'meal', id, Object.assign( v, { ingredients: readIngs( document.getElementById( 'nw-dlg-form' ) ) } ) ),
+		save: ( v ) => saveItem( 'meal', id, Object.assign( v, { ingredients: readIngs( document.getElementById( 'nw-dlg-form' ) ), makes: Math.max( 1, Number( v.makes ) || 1 ), eat: Math.max( 0.5, Number( v.eat ) || 1 ) } ) ),
 		remove: id ? () => deleteItem( id, __( 'Deleted.', 'mizan' ) ) : null,
 		wire: ( form ) => {
 			const box = form.querySelector( '[data-ings]' );
 			const sum = () => {
-				const t = totals( { ingredients: readIngs( form ) } );
-				form.querySelector( '[data-ing-total]' ).textContent = `${ __( 'Total', 'mizan' ) }: ${ r0( t.kcal ) } kcal · ${ r0( t.protein ) } g protein · ${ r0( t.carbs ) } g carbs · ${ r0( t.fat ) } g fat · ${ r0( t.fiber ) } g fiber`;
+				const p = { ingredients: readIngs( form ), makes: form.querySelector( '[name="makes"]' ).value, eat: form.querySelector( '[name="eat"]' ).value };
+				const w = recipeTotals( p );
+				const t = totals( p );
+				const line = ( x ) => `${ r0( x.kcal ) } kcal · ${ r0( x.protein ) } g protein · ${ r0( x.carbs ) } g carbs · ${ r0( x.fat ) } g fat · ${ r0( x.fiber ) } g fiber`;
+				const el = form.querySelector( '[data-ing-total]' );
+				el.innerHTML = portion( p ) < 1
+					? `<b>${ esc( sprintf( __( 'You eat %1$s of %2$s', 'mizan' ), String( Number( p.eat ) || 1 ), String( Math.max( 1, Number( p.makes ) || 1 ) ) ) ) }:</b> ${ esc( line( t ) ) }<br>${ esc( __( 'Whole recipe', 'mizan' ) ) }: ${ esc( line( w ) ) }`
+					: `${ esc( __( 'Total', 'mizan' ) ) }: ${ esc( line( t ) ) }`;
 			};
 			form.querySelector( '[data-ing-add]' ).addEventListener( 'click', () => {
 				box.insertAdjacentHTML( 'beforeend', ingRow() );
@@ -907,6 +928,7 @@ export function editMeal( id, cat ) {
 				}
 			} );
 			box.addEventListener( 'input', sum );
+			form.querySelectorAll( '[name="makes"], [name="eat"]' ).forEach( ( el ) => el.addEventListener( 'input', sum ) );
 			sum();
 		},
 	} );

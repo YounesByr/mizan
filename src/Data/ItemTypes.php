@@ -66,6 +66,10 @@ final class ItemTypes {
 			'video'       => 'url',
 			'ingredients' => 'ingredients',
 			'notes'       => 'text',
+			// Portions (owner, 2026-12-26): the recipe makes `makes` portions and
+			// you eat `eat` of them; nutrition counts only what you eat.
+			'makes'       => 'num',
+			'eat'         => 'num',
 		),
 		'plan'     => array(
 			'date'   => 'date',
