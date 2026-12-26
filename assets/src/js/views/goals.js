@@ -66,13 +66,13 @@ function visionBoard( goals ) {
 	const empty = pics.length
 		? ''
 		: [ 0, 3, 1 ].map( ( i ) => `<button class="mz-pol mz-pol-add" type="button" data-act="v-add" style="${ SPOTS[ i ][ 0 ] };--r:${ SPOTS[ i ][ 1 ] }deg;--tape:var(--nw-c-${ TAPES[ i ] })"><span class="mz-pol-img">${ ic( 'plus', 22 ) }</span><span class="mz-pol-cap">${ esc( __( 'Add a photo', 'mizan' ) ) }</span></button>` ).join( '' );
-	return `<section class="mz-vision" aria-label="${ esc( __( 'What I am working toward', 'mizan' ) ) }">` +
+	return `<section class="mz-vision" aria-label="${ esc( __( 'What I am working toward', 'mizan' ) ) }"><div class="mz-vinner">` +
 		`<div class="mz-vcenter"><span class="mz-vtag">${ esc( __( 'the life I am building', 'mizan' ) ) }</span>` +
 		`<h1 class="mz-vtitle"><span>${ esc( __( 'Goals', 'mizan' ) ) }</span><i></i><i></i><i></i><i></i></h1>` +
 		`<span class="mz-vsize">${ esc( sprintf( __( '%1$d goals · %2$d%% overall', 'mizan' ), goals.length, avg ) ) }</span>` +
 		`<p class="mz-vline">${ esc( __( 'Seven areas. Each goal shows one next step, never a long plan.', 'mizan' ) ) }</p>` +
 		`<div class="mz-vacts"><button class="nw-btn nw-primary" type="button" data-act="g-new" data-v="work">${ ic( 'plus', 15 ) }${ esc( __( 'New goal', 'mizan' ) ) }</button><button class="nw-btn" type="button" data-act="v-add">${ ic( 'image', 15 ) }${ esc( __( 'Add photos', 'mizan' ) ) }</button></div></div>` +
-		`<div class="mz-vpics">${ pics.map( pol ).join( '' ) }${ empty }</div></section>`;
+		`<div class="mz-vpics">${ pics.map( pol ).join( '' ) }${ empty }</div></div></section>`;
 }
 
 /** Pick one or more photos; each becomes a polaroid, caption added after. */

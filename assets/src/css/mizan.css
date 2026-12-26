@@ -735,7 +735,7 @@ html.mz-lb-open { overflow: hidden; }
 .mz-side-install small { display: block; color: var(--nw-muted); font-size: 12px; margin-top: 2px; }
 .mz-side-install .nw-swap { color: var(--nw-accent-ink); }
 
-@font-face { font-family: 'Mizan Pixel'; src: url('../fonts/silkscreen-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Mizan Pixel'; src: url('../fonts/pixelify-sans-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 @font-face { font-family: 'Mizan Hand'; src: url('../fonts/caveat-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; }
 /* Vision board, top of Goals (owner, 2026-12-26). After a portfolio hero:
    the word big in a selection frame, photos taped around it like polaroids,
@@ -747,7 +747,7 @@ html.mz-lb-open { overflow: hidden; }
 .mz-vcenter { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -62%); z-index: 2; display: grid; justify-items: center; text-align: center; width: min(460px, 40%); }
 .mz-vtag { font: 600 12px/1 var(--nw-font-head); letter-spacing: .04em; padding: 7px 10px; border-radius: 4px; transform: rotate(-3deg); margin-bottom: 18px; color: #1c2a1f;
 	background: color-mix(in srgb, var(--nw-c-mint) 75%, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
-.mz-vtitle { position: relative; margin: 0; padding: 10px 28px 14px; border: 1.5px solid var(--nw-accent); font: 700 clamp(60px, 7vw, 116px)/1 'Mizan Pixel', monospace; letter-spacing: -.02em; text-transform: uppercase; color: var(--nw-fg); }
+.mz-vtitle { position: relative; margin: 0; padding: 10px 28px 14px; border: 1.5px solid var(--nw-accent); font: 700 clamp(64px, 7.6vw, 128px)/1 'Mizan Pixel', monospace; letter-spacing: 0; color: var(--nw-fg); }
 .mz-vtitle i { position: absolute; width: 10px; height: 10px; background: var(--nw-surface); border: 1.5px solid var(--nw-accent); border-radius: 2px; }
 .mz-vtitle i:nth-of-type(1) { left: -6px; top: -6px; } .mz-vtitle i:nth-of-type(2) { right: -6px; top: -6px; }
 .mz-vtitle i:nth-of-type(3) { left: -6px; bottom: -6px; } .mz-vtitle i:nth-of-type(4) { right: -6px; bottom: -6px; }
@@ -755,6 +755,9 @@ html.mz-lb-open { overflow: hidden; }
 .mz-vline { margin: 18px 0 0; color: var(--nw-muted); font-size: 14px; line-height: 1.45; max-width: 34ch; }
 .mz-vacts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 .mz-vpics { position: absolute; inset: 0; }
+/* The board runs full width; its photos line up with the content column below
+   (owner, 2026-12-26). */
+.mz-vinner { position: relative; width: min(1168px, calc(100% - 72px)); min-height: 750px; margin: 0 auto; }
 .mz-pol { position: absolute; z-index: 1; width: 156px; padding: 8px 8px 0; border: 0; border-radius: 3px; background: #fdfcf9; color: #2a2723; cursor: pointer; font: inherit; text-align: center;
 	box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 10px 24px -8px rgb(0 0 0 / .35); transform: rotate(var(--r, 0deg)); transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s; }
 .mz-pol::before { content: ''; position: absolute; left: 50%; top: -10px; width: 64px; height: 20px; transform: translateX(-50%) rotate(calc(var(--r, 0deg) * -.6 + 2deg)); background: color-mix(in srgb, var(--tape) 72%, transparent); box-shadow: 0 1px 1px rgb(0 0 0 / .08); }
@@ -769,6 +772,7 @@ html.mz-lb-open { overflow: hidden; }
 @media (max-width: 1280px) { .mz-pol { width: 136px; } }
 @media (max-width: 1000px) {
 	.mz-vision { min-height: 0; padding: 34px 16px 26px; margin-top: -16px; }
+	.mz-vinner { width: auto; min-height: 0; }
 	.mz-vcenter { position: static; transform: none; width: auto; margin: 0 auto; }
 	.mz-vpics { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 14px; margin-top: 30px; }
 	.mz-pol { position: relative; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; width: calc(50% - 14px); max-width: 170px; }

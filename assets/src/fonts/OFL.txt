@@ -1,4 +1,4 @@
-Silkscreen (c) 2001 Jason Kottke; Caveat (c) 2014 The Caveat Project Authors.
+Pixelify Sans (c) 2021 The Pixelify Sans Project Authors; Caveat (c) 2014 The Caveat Project Authors.
 Both licensed under the SIL Open Font License 1.1: https://openfontlicense.org
 
 Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)

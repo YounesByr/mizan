@@ -3,25 +3,25 @@
     "file": "assets/caveat-latin-600-normal-CBzWxhLK.woff2",
     "src": "fonts/caveat-latin-600-normal.woff2"
   },
-  "fonts/silkscreen-latin-700-normal.woff2": {
-    "file": "assets/silkscreen-latin-700-normal-zsHae248.woff2",
-    "src": "fonts/silkscreen-latin-700-normal.woff2"
+  "fonts/pixelify-sans-latin-700-normal.woff2": {
+    "file": "assets/pixelify-sans-latin-700-normal-CLv3obc_.woff2",
+    "src": "fonts/pixelify-sans-latin-700-normal.woff2"
   },
   "img/mark.png": {
     "file": "assets/mark-HoViwGZf.png",
     "src": "img/mark.png"
   },
   "js/app.js": {
-    "file": "assets/app-DhfnGjQm.js",
+    "file": "assets/app-D16Ojcud.js",
     "name": "app",
     "src": "js/app.js",
     "isEntry": true,
     "css": [
-      "assets/app-CNf-WiHc.css"
+      "assets/app-BG7PcRPE.css"
     ],
     "assets": [
       "assets/mark-HoViwGZf.png",
-      "assets/silkscreen-latin-700-normal-zsHae248.woff2",
+      "assets/pixelify-sans-latin-700-normal-CLv3obc_.woff2",
       "assets/caveat-latin-600-normal-CBzWxhLK.woff2"
     ]
   }
