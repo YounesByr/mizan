@@ -734,3 +734,84 @@ html.mz-lb-open { overflow: hidden; }
 .mz-side-install b { display: block; font: 600 13.5px/1.2 var(--nw-font-head); }
 .mz-side-install small { display: block; color: var(--nw-muted); font-size: 12px; margin-top: 2px; }
 .mz-side-install .nw-swap { color: var(--nw-accent-ink); }
+
+/* Vision board, top of Goals (owner, 2026-12-26). After a portfolio hero:
+   the word big in a selection frame, photos taped around it like polaroids,
+   on faint ruled paper. Phones: the photos wrap under the title. */
+.mz-vision { position: relative; min-height: 620px; margin: 0 0 28px; border: 1px solid var(--nw-line); border-radius: 18px; overflow: hidden;
+	background: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in srgb, var(--nw-fg) 6%, transparent) 31px 32px), var(--nw-surface); }
+.mz-vcenter { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -62%); z-index: 2; display: grid; justify-items: center; text-align: center; width: min(460px, 40%); }
+.mz-vtag { font: 600 12px/1 var(--nw-font-head); letter-spacing: .04em; padding: 7px 10px; border-radius: 4px; transform: rotate(-3deg); margin-bottom: 18px; color: #1c2a1f;
+	background: color-mix(in srgb, var(--nw-c-mint) 75%, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.mz-vtitle { position: relative; margin: 0; padding: 4px 26px 10px; border: 1.5px solid var(--nw-accent); font: 900 clamp(68px, 7.4vw, 124px)/.95 var(--nw-font-head); letter-spacing: -.05em; color: var(--nw-fg); }
+.mz-vtitle i { position: absolute; width: 10px; height: 10px; background: var(--nw-surface); border: 1.5px solid var(--nw-accent); border-radius: 2px; }
+.mz-vtitle i:nth-of-type(1) { left: -6px; top: -6px; } .mz-vtitle i:nth-of-type(2) { right: -6px; top: -6px; }
+.mz-vtitle i:nth-of-type(3) { left: -6px; bottom: -6px; } .mz-vtitle i:nth-of-type(4) { right: -6px; bottom: -6px; }
+.mz-vsize { margin-top: -1px; padding: 4px 9px; border-radius: 0 0 4px 4px; background: var(--nw-accent); color: #fff; font: 600 11.5px/1.2 var(--nw-font-head); font-variant-numeric: tabular-nums; }
+.mz-vline { margin: 18px 0 0; color: var(--nw-muted); font-size: 14px; line-height: 1.45; max-width: 34ch; }
+.mz-vacts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.mz-vpics { position: absolute; inset: 0; }
+.mz-pol { position: absolute; z-index: 1; width: 156px; padding: 8px 8px 0; border: 0; border-radius: 3px; background: #fdfcf9; color: #2a2723; cursor: pointer; font: inherit; text-align: center;
+	box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 10px 24px -8px rgb(0 0 0 / .35); transform: rotate(var(--r, 0deg)); transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s; }
+.mz-pol::before { content: ''; position: absolute; left: 50%; top: -10px; width: 64px; height: 20px; transform: translateX(-50%) rotate(calc(var(--r, 0deg) * -.6 + 2deg)); background: color-mix(in srgb, var(--tape) 72%, transparent); box-shadow: 0 1px 1px rgb(0 0 0 / .08); }
+.mz-pol:hover, .mz-pol:focus-visible { z-index: 3; transform: rotate(0deg) scale(1.06); box-shadow: 0 2px 4px rgb(0 0 0 / .14), 0 18px 34px -10px rgb(0 0 0 / .45); outline: none; }
+.mz-pol-img { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; background: #ece9e3; color: #9a948b; }
+.mz-pol-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mz-pol-cap { display: block; padding: 9px 4px 11px; font: 500 12.5px/1.25 var(--nw-font-body); color: #3b3731; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mz-pol-cap.mz-pol-empty { color: #a39d93; font-style: italic; }
+.mz-pol-add { background: color-mix(in srgb, #fdfcf9 55%, transparent); box-shadow: none; outline: 1.5px dashed color-mix(in srgb, var(--nw-fg) 25%, transparent); }
+.mz-pol-add .mz-pol-img { background: transparent; color: var(--nw-muted); }
+.mz-pol-add .mz-pol-cap { color: var(--nw-muted); }
+@media (max-width: 1280px) { .mz-pol { width: 136px; } }
+@media (max-width: 1000px) {
+	.mz-vision { min-height: 0; padding: 34px 16px 26px; }
+	.mz-vcenter { position: static; transform: none; width: auto; margin: 0 auto; }
+	.mz-vpics { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 14px; margin-top: 30px; }
+	.mz-pol { position: relative; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; width: calc(50% - 14px); max-width: 170px; }
+	.mz-vtitle { font-size: clamp(56px, 18vw, 92px); padding: 2px 18px 8px; }
+}
+
+/* Meal ingredients (owner, 2026-12-26): one grid row on a computer; on a
+   phone each ingredient is a small card, name on its own line, the five
+   numbers labelled under it. */
+.mz-ingn { display: contents; }
+.mz-ingn span { display: none; }
+@media (max-width: 640px) {
+	.mz-ing-h { display: none; }
+	.mz-ing { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px; border: 1px solid var(--nw-line); border-radius: 10px; margin-bottom: 8px; position: relative; }
+	.mz-ing > [data-g="name"] { grid-column: 1 / 4; padding-right: 8px; }
+	.mz-ing > [data-g="amount"] { grid-column: 4 / 6; margin-right: 30px; }
+	.mz-ing > [data-ing-del] { position: absolute; right: 8px; top: 12px; }
+	.mz-ingn { display: grid; gap: 4px; min-width: 0; }
+	.mz-ingn span { display: block; font: 600 10.5px/1 var(--nw-font-head); letter-spacing: .03em; color: var(--nw-muted); }
+	.mz-ingn .nw-input { padding: 0 6px; text-align: center; min-width: 0; }
+	.mz-ing .nw-input { font-size: 16px; height: 36px; }
+}
+
+/* Week plan cells are 3:4 like the library photos (owner, 2026-12-26). */
+.mz-wcell { min-height: 0; aspect-ratio: 3 / 4; }
+
+/* Wishlist grid: two columns on a phone (owner, 2026-12-26). */
+@media (max-width: 640px) {
+	.mz-wgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+	.mz-wbody { padding: 9px 10px 11px; gap: 6px; }
+	.mz-wbody b { font-size: 13px; line-height: 1.25; }
+	.mz-wmeta { font-size: 12px; }
+	.mz-witem .mz-wedit, .mz-witem [data-act="w-edit"].nw-iconbtn { transform: scale(.85); }
+}
+
+/* Recurring: category icons, tinted, no emoji (owner, 2026-12-26); smaller
+   type on a phone. */
+.mz-rcic { color: var(--nw-ci, var(--nw-c)); --nw-is: 20px; font: inherit; }
+@media (max-width: 640px) {
+	.mz-rctot b { font-size: 20px; }
+	.mz-rctot span { font-size: 12px; }
+	.mz-rc { gap: 10px; padding: 10px 4px; }
+	.mz-rcic { width: 26px; height: 26px; --nw-is: 18px; }
+	.mz-rc b { font-size: 13px; }
+	.mz-rc small { font-size: 11.5px; }
+	.mz-rcamt { font-size: 13px; }
+	.mz-rcamt small { font-size: 10.5px; }
+	.mz-recur > .nw-btn { height: 30px; padding: 0 10px; font-size: 12.5px; }
+	.mz-recurs h3 { font-size: 15px; }
+}

@@ -337,6 +337,8 @@ function onMore( act, el, id, v ) {
 		// Goals and decisions
 		'g-new': () => G.editGoal( null, v ),
 		'g-edit': () => G.editGoal( id ),
+		'v-add': () => G.addVisions(),
+		'v-edit': () => G.editVision( id ),
 		'd-new': () => G.editDecision( null ),
 		'd-edit': () => G.editDecision( id ),
 		'd-decide': () => G.editDecision( id, true ),

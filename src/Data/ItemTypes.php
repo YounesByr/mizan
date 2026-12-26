@@ -122,6 +122,11 @@ final class ItemTypes {
 			'measure'  => 'line',
 			'next'     => 'line',
 		),
+		// Vision board on Goals (owner, 2026-12-26): photos of what you work toward.
+		'vision'   => array(
+			'caption' => 'line',
+			'img'     => 'media',
+		),
 		'decision' => array(
 			'question' => 'line',
 			'context'  => 'text',

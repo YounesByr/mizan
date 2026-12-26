@@ -94,7 +94,7 @@ export function wishSection() {
 		`<section class="mz-wish" id="mz-wish"><div class="nw-view-head" style="margin:34px 0 16px"><div><h2 class="mz-h2">${ esc( __( 'My wishlist', 'mizan' ) ) }</h2><p>${ esc( sub ) }</p></div><div class="nw-acts">` +
 		`<div class="nw-tabs nw-seg mz-tseg" role="tablist"><span class="nw-ind" aria-hidden="true"></span>${ tab( 'want', __( 'Wishlist', 'mizan' ), wishes().length - nb ) }${ tab( 'bought', __( 'Bought', 'mizan' ), nb ) }</div>` +
 		`<div class="nw-tabs nw-seg mz-vseg" role="tablist"><span class="nw-ind" aria-hidden="true"></span>${ view( 'grid', __( 'Grid', 'mizan' ), 'squares-four' ) }${ view( 'list', __( 'List', 'mizan' ), 'list-bullets' ) }</div>${ btn( 'w-new', __( 'Add item', 'mizan' ), 'plus', 'nw-primary' ) }</div></div>` +
-		`<div class="nw-tabs nw-seg mz-cseg" role="tablist"><span class="nw-ind" aria-hidden="true"></span>${ cats
+		`<div class="nw-tabs nw-seg mz-cseg" role="tablist" data-keepx="wishcat"><span class="nw-ind" aria-hidden="true"></span>${ cats
 			.map( ( [ k, l, i ] ) => `<button class="nw-tab${ ui.wishCat === k ? ' nw-on' : '' }" type="button" role="tab" aria-selected="${ ui.wishCat === k }" data-act="w-cat" data-v="${ k }">${ ui.wishCat === k ? icf( i, 16 ) : ic( i, 16 ) }${ esc( l ) }<span class="mz-cn">${ n( k ) }</span></button>` )
 			.join( '' ) }</div>` +
 		`<div id="mz-witems">${ wishItems() }</div></section>`
@@ -365,12 +365,12 @@ export function recurCard() {
 		.slice( 0, 5 );
 	const when = ( n, d ) => ( n < 0 ? sprintf( __( 'Late · %s', 'mizan' ), fmt( d ) ) : n === 0 ? __( 'Due today', 'mizan' ) : n === 1 ? __( 'Tomorrow', 'mizan' ) : sprintf( __( 'In %d days', 'mizan' ), n ) );
 	const row = ( r ) => {
-		const [ , cn, , cc, emoji ] = recurCat( r.cat );
+		const [ , cn, icon, cc ] = recurCat( r.cat );
 		const n = days( r.due );
 		const cls = n < 0 ? ' nw-late' : n <= 3 ? ' nw-soon' : '';
 		const amt = r.amount ? `${ Math.round( r.amount ).toLocaleString() } MAD` : '';
 		const pay = r.amount ? `<button class="nw-iconbtn nw-sqbtn" type="button" data-act="rc-pay" data-id="${ r.id }" title="${ esc( __( 'Paid', 'mizan' ) ) }" aria-label="${ esc( sprintf( __( 'Mark %s paid', 'mizan' ), r.name ) ) }">${ ic( 'check', 15 ) }</button>` : '';
-		return `<div class="mz-orow"><button class="mz-rowbtn" type="button" data-act="rc-edit" data-id="${ r.id }"><span class="mz-rcic" style="${ cpair( cc ) }" title="${ esc( cn ) }">${ r.imgUrl ? `<img src="${ esc( r.imgUrl ) }" alt="">` : emoji }</span><span class="nw-grow"><b>${ esc( r.name ) }</b><small class="nw-due${ cls }">${ esc( when( n, r.due ) ) }</small></span><span class="mz-rcamt nw-tnum">${ amt }</span></button>${ pay }</div>`;
+		return `<div class="mz-orow"><button class="mz-rowbtn" type="button" data-act="rc-edit" data-id="${ r.id }"><span class="mz-rcic" style="${ cpair( cc ) }" title="${ esc( cn ) }">${ ic( icon, 20 ) }</span><span class="nw-grow"><b>${ esc( r.name ) }</b><small class="nw-due${ cls }">${ esc( when( n, r.due ) ) }</small></span><span class="mz-rcamt nw-tnum">${ amt }</span></button>${ pay }</div>`;
 	};
 	const body = soon.length
 		? soon.map( row ).join( '' )
@@ -393,11 +393,11 @@ function recurSection() {
 		return `<span class="nw-due${ cls }">${ ic( 'calendar-blank' ) }${ esc( txt ) }</span>`;
 	};
 	const row = ( r ) => {
-		const [ , cn, , cc, emoji ] = recurCat( r.cat );
+		const [ , cn, icon, cc ] = recurCat( r.cat );
 		const ev = ( EVERY()[ r.every ] || EVERY().month )[ 1 ];
 		const amt = r.amount ? `${ Math.round( r.amount ).toLocaleString() } MAD` : tracked( r ) ? `≈ ${ MAD( foodSpent30() ) }<small>${ esc( __( 'spent, last 30 days', 'mizan' ) ) }</small>` : `<span class="mz-noprice">${ esc( __( 'No amount yet', 'mizan' ) ) }</span>`;
 		const pay = ! ended( r ) && r.amount && r.due ? `<button class="nw-btn nw-sm" type="button" data-act="rc-pay" data-id="${ r.id }">${ ic( 'check', 14 ) }${ esc( __( 'Paid', 'mizan' ) ) }</button>` : '';
-		return `<div class="mz-recur${ ended( r ) ? ' mz-ended' : '' }"><button class="mz-rowbtn mz-rc" type="button" data-act="rc-edit" data-id="${ r.id }"><span class="mz-rcic" style="${ cpair( cc ) }" title="${ esc( cn ) }" role="img" aria-label="${ esc( cn ) }">${ r.imgUrl ? `<img src="${ esc( r.imgUrl ) }" alt="">` : emoji }</span><span class="nw-grow"><b>${ esc( r.name ) }</b><small>${ esc( ev + ' · ' + cn ) }</small></span>${ due( r ) }<span class="mz-rcamt nw-tnum">${ amt }</span></button>${ pay }</div>`;
+		return `<div class="mz-recur${ ended( r ) ? ' mz-ended' : '' }"><button class="mz-rowbtn mz-rc" type="button" data-act="rc-edit" data-id="${ r.id }"><span class="mz-rcic" style="${ cpair( cc ) }" title="${ esc( cn ) }" role="img" aria-label="${ esc( cn ) }">${ ic( icon, 20 ) }</span><span class="nw-grow"><b>${ esc( r.name ) }</b><small>${ esc( ev + ' · ' + cn ) }</small></span>${ due( r ) }<span class="mz-rcamt nw-tnum">${ amt }</span></button>${ pay }</div>`;
 	};
 	return `<section class="nw-panel mz-recurs"><h3>${ esc( __( 'Recurring', 'mizan' ) ) }<span><button class="nw-btn nw-sm nw-ghost" type="button" data-act="rc-new">${ ic( 'plus', 14 ) }${ esc( __( 'Recurring', 'mizan' ) ) }</button></span></h3>` +
 		`<div class="mz-rctot"><b class="nw-tnum">≈ ${ MAD( recurMonthly() ) }</b><span>${ esc( __( 'a month for everything below', 'mizan' ) ) }</span></div>` +
@@ -416,7 +416,6 @@ export function editRecur( id ) {
 			{ name: 'cat', label: __( 'Category', 'mizan' ), type: 'select', half: true, options: RECUR_CATS().map( ( [ k, n ] ) => [ k, n ] ) },
 			{ name: 'due', label: __( 'Next due', 'mizan' ), type: 'date', half: true },
 			{ name: 'ends', label: __( 'Ends (optional)', 'mizan' ), type: 'date', half: true },
-			{ name: 'img', label: __( 'Icon (optional, replaces the emoji)', 'mizan' ), type: 'image', url: r.imgUrl },
 		],
 		values: r,
 		save: ( v ) => saveItem( 'recur', id, Object.assign( v, { amount: Number( v.amount ) || 0 } ) ),

@@ -850,7 +850,7 @@ function vLibrary() {
 	const placeholders = MEAL_CATS().filter( ( c ) => ( ui.mealCat === 'all' || c[ 0 ] === ui.mealCat ) && ! n( c[ 0 ] ) );
 	return (
 		`<section class="mz-mlib"><div class="nw-view-head" style="margin:34px 0 16px"><div><h2 class="mz-h2">${ esc( __( 'My meals library', 'mizan' ) ) }</h2><p>${ esc( __( 'Your own meals only. Ingredients in, nutrition calculated, then one click puts a meal in today’s plan.', 'mizan' ) ) }</p></div><div class="nw-acts">${ btn( 'm-new', __( 'Add my meal', 'mizan' ), 'plus', 'nw-primary', ` data-v="${ ui.mealCat === 'all' ? 'breakfast' : ui.mealCat }"` ) }</div></div>` +
-		`<div class="nw-tabs nw-seg mz-cseg" role="tablist"><span class="nw-ind" aria-hidden="true"></span>${ cats
+		`<div class="nw-tabs nw-seg mz-cseg" role="tablist" data-keepx="mealcat"><span class="nw-ind" aria-hidden="true"></span>${ cats
 			.map( ( [ k, l, , i ] ) => `<button class="nw-tab${ ui.mealCat === k ? ' nw-on' : '' }" type="button" role="tab" aria-selected="${ ui.mealCat === k }" data-act="m-cat" data-v="${ k }">${ ui.mealCat === k ? icf( i, 16 ) : ic( i, 16 ) }${ esc( l ) }<span class="mz-cn">${ n( k ) }</span></button>` )
 			.join( '' ) }</div>` +
 		`<div class="mz-meals">${ shown.map( card ).join( '' ) }${ placeholders.map( ph ).join( '' ) }</div></section>`
@@ -865,7 +865,7 @@ export function editMeal( id, cat ) {
 	const m = id ? item( id ) : { name: '', cat: cat || 'breakfast', img: 0, video: '', ingredients: [], notes: '' };
 	const ingRow = ( g = {} ) =>
 		`<div class="mz-ing"><input class="nw-input" data-g="name" placeholder="${ esc( __( 'Ingredient', 'mizan' ) ) }" value="${ esc( g.name || '' ) }"><input class="nw-input" data-g="amount" placeholder="100 g" value="${ esc( g.amount || '' ) }">${ [ 'kcal', 'protein', 'carbs', 'fat', 'fiber' ]
-			.map( ( k ) => `<input class="nw-input" data-g="${ k }" type="number" step="any" min="0" placeholder="${ esc( k ) }" value="${ g[ k ] || g[ k ] === 0 ? g[ k ] : '' }" aria-label="${ esc( k ) }">` )
+			.map( ( k ) => `<label class="mz-ingn"><span>${ esc( { kcal: 'kcal', protein: __( 'Protein', 'mizan' ), carbs: __( 'Carbs', 'mizan' ), fat: __( 'Fat', 'mizan' ), fiber: __( 'Fiber', 'mizan' ) }[ k ] ) }</span><input class="nw-input" data-g="${ k }" type="number" step="any" min="0" inputmode="decimal" placeholder="0" value="${ g[ k ] || g[ k ] === 0 ? g[ k ] : '' }" aria-label="${ esc( k ) }"></label>` )
 			.join( '' ) }<button class="nw-iconbtn" type="button" data-ing-del aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 15 ) }</button></div>`;
 	const extra = `<div class="nw-field"><label>${ esc( __( 'Ingredients (values for the amount you eat)', 'mizan' ) ) }</label><div class="mz-ing mz-ing-h"><span>${ esc( __( 'Ingredient', 'mizan' ) ) }</span><span>${ esc( __( 'Amount', 'mizan' ) ) }</span><span>kcal</span><span>P</span><span>C</span><span>F</span><span>Fib</span><span></span></div><div data-ings>${ ( m.ingredients && m.ingredients.length ? m.ingredients : [ {} ] ).map( ingRow ).join( '' ) }</div><button class="nw-btn nw-sm nw-ghost" type="button" data-ing-add>${ ic( 'plus', 14 ) }${ esc( __( 'Add ingredient', 'mizan' ) ) }</button><p class="mz-hint" data-ing-total></p></div>`;
 	const readIngs = ( form ) =>

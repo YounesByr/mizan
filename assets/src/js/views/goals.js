@@ -6,7 +6,8 @@ import { ic } from '../lib/icons.js';
 import { __, sprintf } from '../lib/i18n.js';
 import { esc } from '../lib/format.js';
 import { items, item, AREAS, area, col, fmt, days, todayISO } from './model.js';
-import { saveItem, deleteItem } from './actions.js';
+import { saveItem, deleteItem, upload } from './actions.js';
+import { toast } from '../lib/ui.js';
 import { openForm } from './form.js';
 
 const HORIZONS = () => [
@@ -33,10 +34,86 @@ export function viewGoals() {
 			) }</span></div>${ next ? `<div class="nw-next-up"><span>${ esc( __( 'Next up', 'mizan' ) ) }</span><b>${ esc( next.next ) }</b></div>` : '' }</article>`;
 		} )
 		.join( '' );
-	return (
-		`<div class="nw-view-head"><div><h1>${ esc( __( 'Goals', 'mizan' ) ) }</h1><p>${ esc( __( 'Seven areas. Each goal shows one next step, never a long plan.', 'mizan' ) ) }</p></div><div class="nw-acts"><button class="nw-btn nw-primary" type="button" data-act="g-new" data-v="work">${ ic( 'plus', 15 ) }${ esc( __( 'New goal', 'mizan' ) ) }</button></div></div>` +
-		`<div class="nw-projects" style="margin-top:0">${ cards }</div>`
-	);
+	return visionBoard( goals ) + `<div class="nw-projects" style="margin-top:0">${ cards }</div>`;
+}
+
+/* ---------- Vision board (owner, 2026-12-26) ----------
+ * The top of Goals, after a portfolio he liked: "Goals" big in the middle in
+ * a selection frame, photos of what he works toward pinned around it like
+ * taped polaroids. Photos are their own records (vision), each with a short
+ * caption; a click edits it. Up to eight sit around the title on a computer;
+ * on a phone they wrap under it. */
+const SPOTS = [
+	[ 'left:1%;top:6%', -7 ],
+	[ 'left:15%;top:33%', 5 ],
+	[ 'left:2%;top:60%', -3 ],
+	[ 'right:1%;top:5%', 6 ],
+	[ 'right:15%;top:32%', -5 ],
+	[ 'right:3%;top:60%', 4 ],
+	[ 'left:29%;bottom:-58px', -4 ],
+	[ 'right:29%;bottom:-64px', 5 ],
+];
+const TAPES = [ 'gold', 'pink', 'sky', 'mint', 'peach', 'grape' ];
+export const visions = () => items( 'vision' );
+
+function visionBoard( goals ) {
+	const pics = visions().slice( 0, SPOTS.length );
+	const avg = goals.length ? Math.round( goals.reduce( ( s, g ) => s + ( g.progress || 0 ), 0 ) / goals.length ) : 0;
+	const pol = ( p, i ) => {
+		const [ pos, rot ] = SPOTS[ i ];
+		return `<button class="mz-pol" type="button" data-act="v-edit" data-id="${ p.id }" style="${ pos };--r:${ rot }deg;--tape:var(--nw-c-${ TAPES[ i % TAPES.length ] })" aria-label="${ esc( p.caption || __( 'Edit photo', 'mizan' ) ) }"><span class="mz-pol-img">${ p.imgUrl ? `<img src="${ esc( p.imgUrl ) }" alt="" loading="lazy">` : ic( 'image', 22 ) }</span><span class="mz-pol-cap${ p.caption ? '' : ' mz-pol-empty' }">${ esc( p.caption || __( 'Add a caption', 'mizan' ) ) }</span></button>`;
+	};
+	const empty = pics.length
+		? ''
+		: [ 0, 3, 1 ].map( ( i ) => `<button class="mz-pol mz-pol-add" type="button" data-act="v-add" style="${ SPOTS[ i ][ 0 ] };--r:${ SPOTS[ i ][ 1 ] }deg;--tape:var(--nw-c-${ TAPES[ i ] })"><span class="mz-pol-img">${ ic( 'plus', 22 ) }</span><span class="mz-pol-cap">${ esc( __( 'Add a photo', 'mizan' ) ) }</span></button>` ).join( '' );
+	return `<section class="mz-vision" aria-label="${ esc( __( 'What I am working toward', 'mizan' ) ) }">` +
+		`<div class="mz-vcenter"><span class="mz-vtag">${ esc( __( 'the life I am building', 'mizan' ) ) }</span>` +
+		`<h1 class="mz-vtitle"><span>${ esc( __( 'Goals', 'mizan' ) ) }</span><i></i><i></i><i></i><i></i></h1>` +
+		`<span class="mz-vsize">${ esc( sprintf( __( '%1$d goals · %2$d%% overall', 'mizan' ), goals.length, avg ) ) }</span>` +
+		`<p class="mz-vline">${ esc( __( 'Seven areas. Each goal shows one next step, never a long plan.', 'mizan' ) ) }</p>` +
+		`<div class="mz-vacts"><button class="nw-btn nw-primary" type="button" data-act="g-new" data-v="work">${ ic( 'plus', 15 ) }${ esc( __( 'New goal', 'mizan' ) ) }</button><button class="nw-btn" type="button" data-act="v-add">${ ic( 'image', 15 ) }${ esc( __( 'Add photos', 'mizan' ) ) }</button></div></div>` +
+		`<div class="mz-vpics">${ pics.map( pol ).join( '' ) }${ empty }</div></section>`;
+}
+
+/** Pick one or more photos; each becomes a polaroid, caption added after. */
+export function addVisions() {
+	const input = document.createElement( 'input' );
+	input.type = 'file';
+	input.accept = 'image/*';
+	input.multiple = true;
+	input.addEventListener( 'change', async () => {
+		const files = [ ...input.files ];
+		if ( ! files.length ) {
+			return;
+		}
+		toast( sprintf( __( 'Uploading %d…', 'mizan' ), files.length ) );
+		let done = 0;
+		for ( const f of files ) {
+			const up = await upload( f );
+			if ( up && up.id && ( await saveItem( 'vision', null, { img: up.id, caption: '' } ) ) ) {
+				done++;
+			}
+		}
+		toast( done === 1 ? __( '1 photo added. Click it to write a caption.', 'mizan' ) : sprintf( __( '%d photos added. Click one to write its caption.', 'mizan' ), done ) );
+	} );
+	input.click();
+}
+
+export function editVision( id ) {
+	const p = item( id );
+	if ( ! p ) {
+		return;
+	}
+	openForm( {
+		title: __( 'Edit photo', 'mizan' ),
+		fields: [
+			{ name: 'caption', label: __( 'Caption', 'mizan' ), autofocus: true, placeholder: __( 'e.g. Canada, my own app, the body I train for', 'mizan' ) },
+			{ name: 'img', label: __( 'Photo', 'mizan' ), type: 'image', url: p.imgUrl },
+		],
+		values: p,
+		save: ( v ) => saveItem( 'vision', id, v ),
+		remove: () => deleteItem( id, __( 'Deleted.', 'mizan' ) ),
+	} );
 }
 
 export function editGoal( id, areaKey ) {
