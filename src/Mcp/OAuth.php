@@ -73,6 +73,28 @@ final class OAuth {
 				'permission_callback' => $open,
 			)
 		);
+		// Discovery by path appending ({issuer}/.well-known/…) and the
+		// resource document the 401 points to.
+		foreach ( array( '/oauth/.well-known/oauth-authorization-server', '/oauth/.well-known/openid-configuration' ) as $route ) {
+			register_rest_route(
+				Controller::NAMESPACE,
+				$route,
+				array(
+					'methods'             => 'GET',
+					'callback'            => static fn() => self::public_json( self::server_metadata() ),
+					'permission_callback' => $open,
+				)
+			);
+		}
+		register_rest_route(
+			Controller::NAMESPACE,
+			'/oauth/protected-resource',
+			array(
+				'methods'             => 'GET',
+				'callback'            => static fn() => self::public_json( self::resource_metadata() ),
+				'permission_callback' => $open,
+			)
+		);
 		register_rest_route(
 			Controller::NAMESPACE,
 			'/oauth/metadata',
@@ -90,7 +112,11 @@ final class OAuth {
 	 * Issuer: the site's root.
 	 */
 	public static function issuer(): string {
-		return untrailingslashit( home_url( '/' ) );
+		// Under the REST API, not the site root (1.10.1): some hosts keep the
+		// root /.well-known/ for their own certificates and never pass it to
+		// WordPress. Discovery then works through the routes below and the
+		// static copies WellKnown writes.
+		return untrailingslashit( rest_url( Controller::NAMESPACE . '/oauth' ) );
 	}
 
 	/**
@@ -104,7 +130,7 @@ final class OAuth {
 	 * Where Claude learns which server protects the MCP endpoint.
 	 */
 	public static function resource_metadata_url(): string {
-		return home_url( '/.well-known/oauth-protected-resource' );
+		return rest_url( Controller::NAMESPACE . '/oauth/protected-resource' );
 	}
 
 	/**
@@ -152,6 +178,18 @@ final class OAuth {
 		header( 'Access-Control-Allow-Origin: *' );
 		header( 'Cache-Control: public, max-age=3600' );
 		echo wp_json_encode( 'resource' === $which ? self::resource_metadata() : self::server_metadata() );
+	}
+
+	/**
+	 * A discovery document over REST, cacheable and open to any origin.
+	 *
+	 * @param array<string, mixed> $data Document.
+	 */
+	private static function public_json( array $data ): WP_REST_Response {
+		$res = new WP_REST_Response( $data );
+		$res->header( 'Access-Control-Allow-Origin', '*' );
+		$res->header( 'Cache-Control', 'public, max-age=3600' );
+		return $res;
 	}
 
 	/* ---------- registration ---------- */

@@ -63,6 +63,7 @@ final class Plugin {
 		App\Route::register();
 		Admin\Menu::register();
 		Mcp\Connection::register();
+		Mcp\WellKnown::register();
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 
 		/**
