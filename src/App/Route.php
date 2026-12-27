@@ -51,8 +51,13 @@ final class Route {
 		// PWA (1.2.0): the service worker must live under /mizan/ to control it.
 		add_rewrite_rule( '^' . self::SLUG . '/sw\.js$', 'index.php?' . self::QUERY_VAR . '=sw', 'top' );
 		add_rewrite_rule( '^' . self::SLUG . '/manifest\.webmanifest$', 'index.php?' . self::QUERY_VAR . '=manifest', 'top' );
-		if ( get_option( self::FLUSH_OPTION ) || '3' !== get_option( 'mizan_rewrite_v' ) ) {
-			update_option( 'mizan_rewrite_v', '3', false );
+		// Claude connector (1.10.0): OAuth discovery at the site root and the consent page.
+		add_rewrite_rule( '^\\.well-known/oauth-authorization-server(/.*)?$', 'index.php?' . self::QUERY_VAR . '=oauth-meta', 'top' );
+		add_rewrite_rule( '^\\.well-known/openid-configuration(/.*)?$', 'index.php?' . self::QUERY_VAR . '=oauth-meta', 'top' );
+		add_rewrite_rule( '^\\.well-known/oauth-protected-resource(/.*)?$', 'index.php?' . self::QUERY_VAR . '=oauth-resource', 'top' );
+		add_rewrite_rule( '^' . self::SLUG . '/oauth/authorize/?$', 'index.php?' . self::QUERY_VAR . '=oauth-authorize', 'top' );
+		if ( get_option( self::FLUSH_OPTION ) || '4' !== get_option( 'mizan_rewrite_v' ) ) {
+			update_option( 'mizan_rewrite_v', '4', false );
 			delete_option( self::FLUSH_OPTION );
 			flush_rewrite_rules( false );
 		}
@@ -98,6 +103,14 @@ final class Route {
 		}
 		if ( 'sw' === $var || 'manifest' === $var ) {
 			Pwa::serve( $var );
+			exit;
+		}
+		if ( 'oauth-meta' === $var || 'oauth-resource' === $var ) {
+			\Mizan\Mcp\OAuth::serve_well_known( 'oauth-resource' === $var ? 'resource' : 'meta' );
+			exit;
+		}
+		if ( 'oauth-authorize' === $var ) {
+			\Mizan\Mcp\OAuth::authorize();
 			exit;
 		}
 		nocache_headers();

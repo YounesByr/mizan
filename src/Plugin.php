@@ -62,6 +62,7 @@ final class Plugin {
 	public static function register(): void {
 		App\Route::register();
 		Admin\Menu::register();
+		Mcp\Connection::register();
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 
 		/**
@@ -76,6 +77,8 @@ final class Plugin {
 	 * Register the REST API.
 	 */
 	public static function register_routes(): void {
+		Mcp\OAuth::register_routes();
+		Mcp\Server::register_routes();
 		foreach ( self::CONTROLLERS as $controller ) {
 			( new $controller() )->register_routes();
 		}
