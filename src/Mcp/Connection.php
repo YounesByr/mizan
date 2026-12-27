@@ -59,7 +59,7 @@ final class Connection {
 					<td><?php echo $connected ? esc_html__( 'Connected', 'mizan' ) : esc_html__( 'Not connected', 'mizan' ); ?></td>
 				</tr>
 			</table>
-			<p><?php esc_html_e( 'Claude can read your tasks and your week’s totals, add tasks, set your three and mark tasks done. It can’t delete anything or change money, debts, goals or health logs.', 'mizan' ); ?></p>
+			<p><?php esc_html_e( 'Claude can read your tasks and your week’s totals, add tasks, set your three, mark tasks done, add meals and plan your week’s meals. It can’t delete anything or change money, debts, goals, workouts or weigh-ins.', 'mizan' ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="mizan_claude_disconnect">
 				<?php wp_nonce_field( 'mizan_claude_disconnect' ); ?>

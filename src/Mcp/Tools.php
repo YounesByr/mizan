@@ -3,8 +3,9 @@
  * The connector's tools: what Claude may read and change in Mizan.
  *
  * Deliberately small (owner, 2026-12-27): read the day and the week; add
- * tasks, set the day's three, change a task's column. Nothing deletes, and
- * nothing touches money, debts, goals or health logs.
+ * tasks, set the day's three, change a task's column; add meals to the
+ * library and put them in the week plan (1.11.0). Nothing deletes, and
+ * nothing touches money, debts, goals or workout and weight logs.
  *
  * @package Mizan
  */
@@ -16,6 +17,7 @@ namespace Mizan\Mcp;
 use InvalidArgumentException;
 use Mizan\Data\Db;
 use Mizan\Data\ItemRepository;
+use Mizan\Data\ItemTypes;
 use Mizan\Data\TaskRepository;
 use Mizan\Settings;
 
@@ -28,6 +30,7 @@ final class Tools {
 
 	private const STATUSES = array( 'inbox', 'now', 'next', 'later', 'done' );
 	private const AREAS    = array( 'work', 'learn', 'health', 'money', 'move', 'home', 'people' );
+	private const SLOTS    = array( 'breakfast', 'lunch', 'snack', 'dinner' );
 
 	/**
 	 * Tool list for tools/list.
@@ -161,6 +164,102 @@ final class Tools {
 				'annotations' => $write,
 			),
 			array(
+				'name'        => 'list_meals',
+				'title'       => 'List meals',
+				'description' => 'Meals in the library (id, name, category, calories and protein of what is eaten), to avoid duplicates or to plan the week.',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'category' => array(
+							'type' => 'string',
+							'enum' => self::SLOTS,
+						),
+					),
+				),
+				'annotations' => $read,
+			),
+			array(
+				'name'        => 'add_meal',
+				'title'       => 'Add a meal',
+				'description' => 'Add a meal to the library (Health > Meals > My meals library). Ingredients are the whole recipe, each with its amount and its own calories, protein, carbs, fat and fiber in grams. makes = portions the recipe gives, eat = portions eaten; nutrition counts only what is eaten. The owner adds the photo himself. Never invent a meal: add only what he gave you.',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'name'        => array(
+							'type'      => 'string',
+							'minLength' => 1,
+							'maxLength' => 120,
+						),
+						'category'    => array(
+							'type' => 'string',
+							'enum' => self::SLOTS,
+						),
+						'video'       => array(
+							'type'        => 'string',
+							'description' => 'https link to the recipe video.',
+						),
+						'how_to_make' => array(
+							'type'        => 'string',
+							'description' => 'Short numbered steps.',
+						),
+						'ingredients' => array(
+							'type'     => 'array',
+							'minItems' => 1,
+							'maxItems' => 40,
+							'items'    => array(
+								'type'       => 'object',
+								'properties' => array(
+									'name'    => array( 'type' => 'string' ),
+									'amount'  => array(
+										'type'        => 'string',
+										'description' => 'e.g. 80 g, 2 large, 1 tbsp.',
+									),
+									'kcal'    => array( 'type' => 'number' ),
+									'protein' => array( 'type' => 'number' ),
+									'carbs'   => array( 'type' => 'number' ),
+									'fat'     => array( 'type' => 'number' ),
+									'fiber'   => array( 'type' => 'number' ),
+								),
+								'required'   => array( 'name', 'kcal', 'protein', 'carbs', 'fat' ),
+							),
+						),
+						'makes'       => array(
+							'type'    => 'number',
+							'minimum' => 1,
+							'default' => 1,
+						),
+						'eat'         => array(
+							'type'    => 'number',
+							'minimum' => 0.5,
+							'default' => 1,
+						),
+					),
+					'required'   => array( 'name', 'category', 'ingredients' ),
+				),
+				'annotations' => $write,
+			),
+			array(
+				'name'        => 'plan_meal',
+				'title'       => 'Put a meal in the week plan',
+				'description' => 'Put a library meal in one slot of one day (Health > Meals > Week). A meal already in that slot is replaced.',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'meal_id' => array( 'type' => 'integer' ),
+						'date'    => array(
+							'type'        => 'string',
+							'description' => 'YYYY-MM-DD.',
+						),
+						'slot'    => array(
+							'type' => 'string',
+							'enum' => self::SLOTS,
+						),
+					),
+					'required'   => array( 'meal_id', 'date', 'slot' ),
+				),
+				'annotations' => $write,
+			),
+			array(
 				'name'        => 'week_summary',
 				'title'       => 'Week summary',
 				'description' => 'One week (Monday to Sunday) for the weekly review: gym sessions and sets, weigh-ins, tasks finished, money in and out (week and month to date), days with meals planned and their average calories.',
@@ -184,7 +283,7 @@ final class Tools {
 	 * @param string $name Tool name.
 	 */
 	public static function exists( string $name ): bool {
-		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'set_task_status', 'plan_three', 'week_summary' ), true );
+		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'add_meal', 'plan_meal' ), true );
 	}
 
 	/**
@@ -207,6 +306,12 @@ final class Tools {
 				return array( 'task' => self::move( (int) ( $args['id'] ?? 0 ), (string) ( $args['status'] ?? '' ) ) );
 			case 'plan_three':
 				return self::plan_three( $args );
+			case 'list_meals':
+				return self::list_meals( $args );
+			case 'add_meal':
+				return array( 'meal' => self::add_meal( $args ) );
+			case 'plan_meal':
+				return self::plan_meal( $args );
 			default:
 				return self::week( $args );
 		}
@@ -412,6 +517,167 @@ final class Tools {
 		return array(
 			'three'         => $three,
 			'movedToNext'   => $moved,
+		);
+	}
+
+
+	/* ---------- meals ---------- */
+
+	/**
+	 * A meal as tools show it.
+	 *
+	 * @param array<string, mixed> $m Meal item.
+	 * @return array<string, mixed>
+	 */
+	private static function meal( array $m ): array {
+		$f     = self::portion( $m );
+		$sum   = array(
+			'kcal'    => 0.0,
+			'protein' => 0.0,
+		);
+		foreach ( (array) ( $m['ingredients'] ?? array() ) as $g ) {
+			$sum['kcal']    += (float) ( $g['kcal'] ?? 0 );
+			$sum['protein'] += (float) ( $g['protein'] ?? 0 );
+		}
+		return array(
+			'id'          => (int) $m['id'],
+			'name'        => (string) ( $m['name'] ?? '' ),
+			'category'    => (string) ( $m['cat'] ?? '' ),
+			'kcal'        => (int) round( $sum['kcal'] * $f ),
+			'protein'     => round( $sum['protein'] * $f, 1 ),
+			'makes'       => (float) ( $m['makes'] ?? 1 ),
+			'eat'         => (float) ( $m['eat'] ?? 1 ),
+			'ingredients' => count( (array) ( $m['ingredients'] ?? array() ) ),
+			'hasPhoto'    => ! empty( $m['img'] ),
+		);
+	}
+
+	/**
+	 * Share of the recipe eaten.
+	 *
+	 * @param array<string, mixed> $m Meal item.
+	 */
+	private static function portion( array $m ): float {
+		$makes = max( 1.0, (float) ( $m['makes'] ?? 1 ) );
+		$eat   = (float) ( $m['eat'] ?? 1 );
+		$eat   = $eat > 0 ? $eat : 1.0;
+		return min( $eat, $makes ) / $makes;
+	}
+
+	/**
+	 * Tool: list_meals.
+	 *
+	 * @param array<string, mixed> $args Arguments.
+	 * @return array<string, mixed>
+	 */
+	private static function list_meals( array $args ): array {
+		$cat   = (string) ( $args['category'] ?? '' );
+		$meals = array_values( array_filter( self::items( 'meal' ), static fn( $m ) => '' === $cat || ( $m['cat'] ?? '' ) === $cat ) );
+		return array(
+			'total' => count( $meals ),
+			'meals' => array_map( array( self::class, 'meal' ), $meals ),
+		);
+	}
+
+	/**
+	 * Tool: add_meal.
+	 *
+	 * @param array<string, mixed> $args Arguments.
+	 * @return array<string, mixed>
+	 */
+	private static function add_meal( array $args ): array {
+		$name = trim( sanitize_text_field( (string) ( $args['name'] ?? '' ) ) );
+		$cat  = (string) ( $args['category'] ?? '' );
+		$ings = array_values( array_filter( (array) ( $args['ingredients'] ?? array() ), 'is_array' ) );
+		if ( '' === $name ) {
+			throw new InvalidArgumentException( 'A meal needs a name.' );
+		}
+		if ( ! in_array( $cat, self::SLOTS, true ) ) {
+			throw new InvalidArgumentException( 'category must be breakfast, lunch, snack or dinner.' );
+		}
+		if ( ! $ings ) {
+			throw new InvalidArgumentException( 'Give at least one ingredient.' );
+		}
+		$video = (string) ( $args['video'] ?? '' );
+		$data  = ItemTypes::clean(
+			'meal',
+			array(
+				'name'        => $name,
+				'cat'         => $cat,
+				'video'       => $video,
+				'notes'       => (string) ( $args['how_to_make'] ?? '' ),
+				'ingredients' => $ings,
+				'makes'       => max( 1, (float) ( $args['makes'] ?? 1 ) ),
+				'eat'         => max( 0.5, (float) ( $args['eat'] ?? 1 ) ),
+			)
+		);
+		$repo = new ItemRepository();
+		$id   = $repo->insert(
+			array(
+				'type'       => 'meal',
+				'data'       => (string) wp_json_encode( $data ),
+				'sort_order' => $repo->append_order( 'type', 'meal' ),
+			)
+		);
+		if ( ! $id ) {
+			throw new InvalidArgumentException( 'The meal was not saved. Try again.' );
+		}
+		return self::meal( $repo->present( (array) $repo->find( $id ) ) );
+	}
+
+	/**
+	 * Tool: plan_meal.
+	 *
+	 * @param array<string, mixed> $args Arguments.
+	 * @return array<string, mixed>
+	 */
+	private static function plan_meal( array $args ): array {
+		$mid  = (int) ( $args['meal_id'] ?? 0 );
+		$date = (string) ( $args['date'] ?? '' );
+		$slot = (string) ( $args['slot'] ?? '' );
+		$meal = null;
+		foreach ( self::items( 'meal' ) as $m ) {
+			if ( (int) $m['id'] === $mid ) {
+				$meal = $m;
+			}
+		}
+		if ( ! $meal ) {
+			throw new InvalidArgumentException( 'No meal with id ' . $mid . '. Use list_meals.' );
+		}
+		if ( ! Db::is_date( $date ) ) {
+			throw new InvalidArgumentException( 'date must be YYYY-MM-DD.' );
+		}
+		if ( ! in_array( $slot, self::SLOTS, true ) ) {
+			throw new InvalidArgumentException( 'slot must be breakfast, lunch, snack or dinner.' );
+		}
+		$repo     = new ItemRepository();
+		$existing = null;
+		foreach ( self::items( 'plan' ) as $p ) {
+			if ( ( $p['date'] ?? '' ) === $date && ( $p['slot'] ?? '' ) === $slot ) {
+				$existing = $p;
+			}
+		}
+		$data = array(
+			'date'   => $date,
+			'slot'   => $slot,
+			'mealId' => $mid,
+		);
+		if ( $existing ) {
+			$repo->update( (int) $existing['id'], array( 'data' => (string) wp_json_encode( array_merge( ItemRepository::data( (array) $repo->find( (int) $existing['id'] ) ), $data ) ) ) );
+		} else {
+			$repo->insert(
+				array(
+					'type'       => 'plan',
+					'data'       => (string) wp_json_encode( $data ),
+					'sort_order' => $repo->append_order( 'type', 'plan' ),
+				)
+			);
+		}
+		return array(
+			'date'     => $date,
+			'slot'     => $slot,
+			'meal'     => (string) ( $meal['name'] ?? '' ),
+			'replaced' => (bool) $existing,
 		);
 	}
 

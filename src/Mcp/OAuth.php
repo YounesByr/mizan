@@ -349,6 +349,7 @@ final class OAuth {
 		$items = array(
 			__( 'Read your tasks, today’s three, and your week’s workouts, meals and money totals', 'mizan' ),
 			__( 'Add tasks, set your three for the day, and mark tasks done', 'mizan' ),
+			__( 'Add meals to your library and put them in your week plan', 'mizan' ),
 		);
 		$body  = '<p>' . sprintf(
 			/* translators: 1: app name, 2: host */
@@ -359,7 +360,7 @@ final class OAuth {
 		foreach ( $items as $item ) {
 			$body .= '<li>' . esc_html( $item ) . '</li>';
 		}
-		$body .= '</ul><p class="mz-muted">' . esc_html__( 'It can’t delete anything or change your money, debts, goals or health logs. You can disconnect it any time from Settings → Mizan · Claude.', 'mizan' ) . '</p>';
+		$body .= '</ul><p class="mz-muted">' . esc_html__( 'It can’t delete anything or change your money, debts, goals, workouts or weigh-ins. You can disconnect it any time from Settings → Mizan · Claude.', 'mizan' ) . '</p>';
 		$body .= '<form method="post">' . wp_nonce_field( 'mizan_oauth_' . $p['client_id'], '_wpnonce', true, false );
 		foreach ( $p as $key => $value ) {
 			$body .= '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '">';
