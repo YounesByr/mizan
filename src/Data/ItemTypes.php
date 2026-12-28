@@ -73,10 +73,15 @@ final class ItemTypes {
 			'eat'         => 'num',
 		),
 		// Extras (owner, 2026-12-28): toppings and drinks added to a meal on
-		// the day (peanut butter, banana, coffee with milk). Nutrition is per
-		// one `amount`.
+		// the day (peanut butter, banana, coffee with milk), weighed in grams
+		// (or ml). Nutrition is per `per` units, 100 as on a label; `usual` is
+		// the amount put on when ticked. An extra with no `per` (1.12.0) counts
+		// servings of `amount` instead.
 		'extra'    => array(
 			'name'    => 'line',
+			'unit'    => 'enum:g|ml',
+			'per'     => 'num',
+			'usual'   => 'num',
 			'amount'  => 'line',
 			'kcal'    => 'num',
 			'protein' => 'num',

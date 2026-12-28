@@ -173,7 +173,7 @@ final class Tools {
 			array(
 				'name'        => 'list_meals',
 				'title'       => 'List meals',
-				'description' => 'Meals in the library (id, name, category, calories and protein of what is eaten), and the extras (toppings and drinks such as peanut butter, banana, coffee with milk; nutrition per one amount), to avoid duplicates or to plan the week.',
+				'description' => 'Meals in the library (id, name, category, calories and protein of what is eaten), and the extras (toppings and drinks such as peanut butter, banana, coffee with milk; nutrition per 100 g or ml), to avoid duplicates or to plan the week.',
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
@@ -248,7 +248,7 @@ final class Tools {
 			array(
 				'name'        => 'add_extra',
 				'title'       => 'Add an extra',
-				'description' => 'Add an extra to the library: a topping or drink he adds to a meal on some days (peanut butter, banana, berries, coffee with milk). Nutrition is for one amount (e.g. 1 tbsp, 1 medium, 1 cup). Check list_meals first so you do not add it twice. Never invent one: add only what he gave you.',
+				'description' => 'Add an extra to the library: a topping or drink he adds to a meal on some days (peanut butter, banana, berries, coffee with milk). It is weighed in grams (ml for drinks), and its nutrition is per 100 g or 100 ml, as on the label. usual = the amount he usually puts on. Check list_meals first so you do not add it twice. Never invent one: add only what he gave you.',
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
@@ -257,24 +257,32 @@ final class Tools {
 							'minLength' => 1,
 							'maxLength' => 120,
 						),
-						'amount'  => array(
-							'type'        => 'string',
-							'description' => 'One serving, e.g. 1 tbsp, 1 medium, 50 g, 1 cup.',
+						'unit'    => array(
+							'type'    => 'string',
+							'enum'    => array( 'g', 'ml' ),
+							'default' => 'g',
 						),
-						'kcal'    => array( 'type' => 'number' ),
+						'usual'   => array(
+							'type'        => 'number',
+							'description' => 'Usual amount in grams (or ml), e.g. 15.',
+						),
+						'kcal'    => array(
+							'type'        => 'number',
+							'description' => 'Per 100 g (or 100 ml); protein, carbs, fat and fiber too, in grams.',
+						),
 						'protein' => array( 'type' => 'number' ),
 						'carbs'   => array( 'type' => 'number' ),
 						'fat'     => array( 'type' => 'number' ),
 						'fiber'   => array( 'type' => 'number' ),
 					),
-					'required'   => array( 'name', 'amount', 'kcal', 'protein', 'carbs', 'fat' ),
+					'required'   => array( 'name', 'kcal', 'protein', 'carbs', 'fat' ),
 				),
 				'annotations' => $write,
 			),
 			array(
 				'name'        => 'plan_meal',
 				'title'       => 'Put a meal in the week plan',
-				'description' => 'Put a library meal in one slot of one day (Health > Meals > Week). A meal already in that slot is replaced. Optional: portions eaten that day (default: the meal\'s own) and extras with how many of each; extras given replace that slot\'s extras, and an empty list removes them.',
+				'description' => 'Put a library meal in one slot of one day (Health > Meals > Week). A meal already in that slot is replaced. Optional: portions eaten that day (default: the meal\'s own) and extras with the amount of each in grams (ml for drinks); extras given replace that slot\'s extras, and an empty list removes them.',
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
@@ -299,10 +307,10 @@ final class Tools {
 								'type'       => 'object',
 								'properties' => array(
 									'extra_id' => array( 'type' => 'integer' ),
-									'qty'      => array(
-										'type'    => 'number',
-										'minimum' => 0.5,
-										'default' => 1,
+									'amount'   => array(
+										'type'        => 'number',
+										'minimum'     => 1,
+										'description' => 'Grams (ml for drinks). Leave out for his usual amount.',
 									),
 								),
 								'required'   => array( 'extra_id' ),
@@ -630,7 +638,9 @@ final class Tools {
 		return array(
 			'id'      => (int) $x['id'],
 			'name'    => (string) ( $x['name'] ?? '' ),
-			'amount'  => (string) ( $x['amount'] ?? '' ),
+			'unit'    => (string) ( $x['unit'] ?? 'g' ),
+			'per'     => (float) ( $x['per'] ?? 0 ),
+			'usual'   => (float) ( $x['usual'] ?? 0 ),
 			'kcal'    => (int) round( (float) ( $x['kcal'] ?? 0 ) ),
 			'protein' => round( (float) ( $x['protein'] ?? 0 ), 1 ),
 		);
@@ -716,7 +726,16 @@ final class Tools {
 				throw new InvalidArgumentException( 'An extra named ' . $name . ' already exists (id ' . (int) $x['id'] . ').' );
 			}
 		}
-		$data = ItemTypes::clean( 'extra', array_merge( $args, array( 'name' => $name ) ) );
+		$data = ItemTypes::clean(
+			'extra',
+			array_merge(
+				$args,
+				array(
+					'name' => $name,
+					'per'  => 100,
+				)
+			)
+		);
 		$repo = new ItemRepository();
 		$id   = $repo->insert(
 			array(
@@ -775,16 +794,27 @@ final class Tools {
 			$data['eat'] = 0;
 		}
 		if ( isset( $args['extras'] ) ) {
-			$known = array_map( static fn( $x ) => (int) $x['id'], self::items( 'extra' ) );
-			$rows  = array();
+			$known = array();
+			foreach ( self::items( 'extra' ) as $x ) {
+				$known[ (int) $x['id'] ] = $x;
+			}
+			$rows = array();
 			foreach ( (array) $args['extras'] as $r ) {
 				$xid = (int) ( is_array( $r ) ? ( $r['extra_id'] ?? 0 ) : 0 );
-				if ( ! in_array( $xid, $known, true ) ) {
+				if ( ! isset( $known[ $xid ] ) ) {
 					throw new InvalidArgumentException( 'No extra with id ' . $xid . '. Use list_meals, or add_extra.' );
+				}
+				$x   = $known[ $xid ];
+				$amt = (float) ( $r['amount'] ?? $r['qty'] ?? 0 );
+				if ( $amt <= 0 ) {
+					$amt = (float) ( $x['per'] ?? 0 ) > 0 ? ( (float) ( $x['usual'] ?? 0 ) ?: 0.0 ) : 1.0;
+				}
+				if ( $amt <= 0 ) {
+					throw new InvalidArgumentException( 'Give the amount of ' . (string) ( $x['name'] ?? 'the extra' ) . ' in ' . (string) ( $x['unit'] ?? 'g' ) . '.' );
 				}
 				$rows[] = array(
 					'extraId' => $xid,
-					'qty'     => max( 0.5, (float) ( $r['qty'] ?? 1 ) ),
+					'qty'     => $amt,
 				);
 			}
 			$data['extras'] = $rows;
@@ -892,7 +922,9 @@ final class Tools {
 		$total = $sum * self::portion( $eat > 0 ? array_merge( $meal, array( 'eat' => $eat ) ) : $meal );
 		$extra = array();
 		foreach ( self::items( 'extra' ) as $x ) {
-			$extra[ (int) $x['id'] ] = (float) ( $x['kcal'] ?? 0 );
+			// Per gram (per 100 g on the label), or per serving for a 1.12.0 extra.
+			$per                     = (float) ( $x['per'] ?? 0 );
+			$extra[ (int) $x['id'] ] = (float) ( $x['kcal'] ?? 0 ) / ( $per > 0 ? $per : 1.0 );
 		}
 		foreach ( (array) ( $plan['extras'] ?? array() ) as $r ) {
 			$total += ( $extra[ (int) ( $r['extraId'] ?? 0 ) ] ?? 0.0 ) * (float) ( $r['qty'] ?? 0 );

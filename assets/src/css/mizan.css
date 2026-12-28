@@ -857,3 +857,8 @@ html, body { overflow-x: clip; }
 .mz-step { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .mz-step output { min-width: 30px; text-align: center; font: 700 15px/1 var(--nw-font-head); font-variant-numeric: tabular-nums; }
 .mz-xtot { margin-top: 14px; }
+.mz-qbox { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border: 1px solid var(--nw-line); border-radius: 8px; background: var(--nw-surface); cursor: text; }
+.mz-qbox:focus-within { border-color: var(--nw-accent); }
+.mz-qbox input { width: 44px; border: 0; padding: 0; background: none; color: var(--nw-fg); font: 700 15px/1 var(--nw-font-head); font-variant-numeric: tabular-nums; text-align: right; outline: none; -moz-appearance: textfield; }
+.mz-qbox input::-webkit-outer-spin-button, .mz-qbox input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.mz-qbox span { font-size: 12.5px; color: var(--nw-muted); }
