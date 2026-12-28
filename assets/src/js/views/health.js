@@ -766,7 +766,7 @@ export const recipeTotals = ( m ) =>
 export const portion = ( m ) => {
 	const makes = Math.max( 1, Number( m && m.makes ) || 1 );
 	const eat = Math.max( 0, Number( m && m.eat ) || 1 );
-	return Math.min( eat, makes ) / makes;
+	return eat / makes;
 };
 /** What you eat of a meal: everywhere nutrition is shown or counted. */
 export const totals = ( m ) => {
@@ -775,11 +775,44 @@ export const totals = ( m ) => {
 	return { kcal: t.kcal * f, protein: t.protein * f, carbs: t.carbs * f, fat: t.fat * f, fiber: t.fiber * f };
 };
 const planFor = ( date, slot ) => items( 'plan' ).find( ( p ) => p.date === date && p.slot === slot ) || null;
+const extras = () => items( 'extra' );
+const MACROS = [ 'kcal', 'protein', 'carbs', 'fat', 'fiber' ];
+/** Portions eaten that day: the plan's own, else the meal's. */
+const planEat = ( p, m ) => ( p && Number( p.eat ) > 0 ? Number( p.eat ) : Number( m && m.eat ) || 1 );
+/**
+ * What you eat in one planned slot (owner, 2026-12-28): the meal at that
+ * day's portions, plus its extras (toppings, coffee), each × its count.
+ * `eat` and `extras` may be passed to preview a dialog before saving.
+ */
+export const planTotals = ( p, eat, list ) => {
+	const m = p && item( p.mealId );
+	if ( ! m ) {
+		return { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
+	}
+	const t = totals( Object.assign( {}, m, { eat: eat ?? planEat( p, m ) } ) );
+	( list ?? p.extras ?? [] ).forEach( ( r ) => {
+		const x = item( r.extraId );
+		if ( x ) {
+			MACROS.forEach( ( k ) => ( t[ k ] += ( Number( x[ k ] ) || 0 ) * ( Number( r.qty ) || 0 ) ) );
+		}
+	} );
+	return t;
+};
+/** "Peanut butter ×2 · Banana" for a planned slot. */
+const extrasLine = ( p ) =>
+	( ( p && p.extras ) || [] )
+		.map( ( r ) => {
+			const x = item( r.extraId );
+			return x ? x.name + ( Number( r.qty ) !== 1 ? ` ×${ trimQ( r.qty ) }` : '' ) : '';
+		} )
+		.filter( Boolean )
+		.join( ' · ' );
+const trimQ = ( n ) => String( Math.round( Number( n ) * 10 ) / 10 );
 const dayTotals = ( date ) =>
 	MEAL_CATS().reduce(
 		( a, [ slot ] ) => {
 			const p = planFor( date, slot );
-			const t = totals( p && item( p.mealId ) );
+			const t = planTotals( p );
 			Object.keys( a ).forEach( ( k ) => ( a[ k ] += t[ k ] ) );
 			return a;
 		},
@@ -807,8 +840,14 @@ function vDay() {
 		.map( ( [ k, n, c, i ] ) => {
 			const p = planFor( date, k );
 			const m = p && item( p.mealId );
-			const t = totals( m );
-			return `<div class="mz-slot" style="${ cpair( c ) }"><div class="mz-slab"><span>${ esc( n ) }</span></div><button class="mz-sph" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }" aria-label="${ esc( sprintf( __( 'Pick a %s', 'mizan' ), n.toLowerCase() ) ) }">${ m && m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="">` : ic( i, 26 ) }</button><div class="mz-sinfo"><b>${ esc( m ? m.name : sprintf( __( 'Pick a %s', 'mizan' ), n.toLowerCase() ) ) }</b><span class="mz-srule"></span><span class="mz-smac">${ m ? esc( `${ r0( t.kcal ) } kcal · ${ r0( t.carbs ) } carbs · ${ r0( t.protein ) } protein · ${ r0( t.fat ) } fat` ) : '— kcal · — carbs · — protein · — fat' }</span><button class="nw-btn nw-sm" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }">${ ic( m ? 'swap' : 'plus', 14 ) }${ esc( m ? __( 'Change', 'mizan' ) : __( 'From my meals', 'mizan' ) ) }</button></div></div>`;
+			const t = planTotals( p );
+			const xl = m ? extrasLine( p ) : '';
+			const eat = m ? planEat( p, m ) : 1;
+			const sub = m && ( xl || ( Number( m.makes ) > 1 || eat !== 1 ) ) ? `<span class="mz-sx">${ esc( [ Number( m.makes ) > 1 || eat !== 1 ? sprintf( __( '%s portions', 'mizan' ), trimQ( eat ) ) : '', xl ? '+ ' + xl : '' ].filter( Boolean ).join( ' ' ) ) }</span>` : '';
+			const btns = m
+				? `<span class="mz-sbtns"><button class="nw-btn nw-sm" type="button" data-act="m-adjust" data-id="${ p.id }">${ ic( 'sliders-horizontal', 14 ) }${ esc( __( 'Portions & extras', 'mizan' ) ) }</button><button class="nw-btn nw-sm nw-ghost" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }">${ ic( 'swap', 14 ) }${ esc( __( 'Change', 'mizan' ) ) }</button></span>`
+				: `<button class="nw-btn nw-sm" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }">${ ic( 'plus', 14 ) }${ esc( __( 'From my meals', 'mizan' ) ) }</button>`;
+			return `<div class="mz-slot" style="${ cpair( c ) }"><div class="mz-slab"><span>${ esc( n ) }</span></div><button class="mz-sph" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }" aria-label="${ esc( sprintf( __( 'Pick a %s', 'mizan' ), n.toLowerCase() ) ) }">${ m && m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="">` : ic( i, 26 ) }</button><div class="mz-sinfo"><b>${ esc( m ? m.name : sprintf( __( 'Pick a %s', 'mizan' ), n.toLowerCase() ) ) }</b>${ sub }<span class="mz-srule"></span><span class="mz-smac">${ m ? esc( `${ r0( t.kcal ) } kcal · ${ r0( t.carbs ) } carbs · ${ r0( t.protein ) } protein · ${ r0( t.fat ) } fat` ) : '— kcal · — carbs · — protein · — fat' }</span>${ btns }</div></div>`;
 		} )
 		.join( '' );
 	// Owner, 2026-12-18: Today's meals on the left; Macronutrients, then Groceries, on the right.
@@ -832,7 +871,7 @@ function vWeek() {
 		const date = iso( d );
 		const p = planFor( date, k );
 		const m = p && item( p.mealId );
-		return `<button class="mz-wcell${ m ? ' mz-filled' : '' }${ date === today ? ' mz-today' : '' }" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }" style="${ cpair( c ) }"${ m ? ` title="${ esc( m.name ) }"` : '' } aria-label="${ esc( ( m ? m.name : sprintf( __( 'Add %s', 'mizan' ), n.toLowerCase() ) ) + ', ' + fmt( date ) ) }">${ m ? `<span class="mz-wcimg">${ m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="" loading="lazy">` : ic( icon, 20 ) }</span><span class="mz-wckcal">${ r0( totals( m ).kcal ) } kcal</span>` : ic( 'plus', 16 ) }</button>`;
+		return `<button class="mz-wcell${ m ? ' mz-filled' : '' }${ date === today ? ' mz-today' : '' }" type="button" data-act="m-pick" data-date="${ date }" data-slot="${ k }" style="${ cpair( c ) }"${ m ? ` title="${ esc( m.name ) }"` : '' } aria-label="${ esc( ( m ? m.name : sprintf( __( 'Add %s', 'mizan' ), n.toLowerCase() ) ) + ', ' + fmt( date ) ) }">${ m ? `<span class="mz-wcimg">${ m.imgUrl ? `<img src="${ esc( m.imgUrl ) }" alt="" loading="lazy">` : ic( icon, 20 ) }</span><span class="mz-wckcal">${ r0( planTotals( p ).kcal ) } kcal</span>${ p.extras && p.extras.length ? `<span class="mz-wcx" title="${ esc( extrasLine( p ) ) }">+${ p.extras.length }</span>` : '' }` : ic( 'plus', 16 ) }</button>`;
 	};
 	return (
 		`<div class="nw-view-head" style="margin:0 0 14px"><div><h2 class="mz-h2">${ esc( __( 'This week’s meals', 'mizan' ) ) }</h2><p>${ esc( fmt( iso( dates[ 0 ] ) ) + ' – ' + fmt( iso( dates[ 6 ] ) ) + '. ' + __( 'Click a cell to place a meal from your library.', 'mizan' ) ) }</p></div><div class="nw-acts">${ btn( 'm-copy', __( 'Copy to next week', 'mizan' ), 'copy' ) }${ btn( 'm-clear', __( 'Clear week', 'mizan' ), '', 'nw-ghost' ) }</div></div>` +
@@ -866,8 +905,121 @@ function vLibrary() {
 		`<div class="nw-tabs nw-seg mz-cseg" role="tablist" data-keepx="mealcat"><span class="nw-ind" aria-hidden="true"></span>${ cats
 			.map( ( [ k, l, , i ] ) => `<button class="nw-tab${ ui.mealCat === k ? ' nw-on' : '' }" type="button" role="tab" aria-selected="${ ui.mealCat === k }" data-act="m-cat" data-v="${ k }">${ ui.mealCat === k ? icf( i, 16 ) : ic( i, 16 ) }${ esc( l ) }<span class="mz-cn">${ n( k ) }</span></button>` )
 			.join( '' ) }</div>` +
-		`<div class="mz-meals">${ shown.map( card ).join( '' ) }${ placeholders.map( ph ).join( '' ) }</div></section>`
+		`<div class="mz-meals">${ shown.map( card ).join( '' ) }${ placeholders.map( ph ).join( '' ) }</div>` +
+		`<div class="nw-label" style="margin-top:28px">${ esc( __( 'Extras', 'mizan' ) ) }<span class="nw-n">${ extras().length }</span></div><p class="mz-hint" style="margin:-4px 0 12px">${ esc( __( 'Toppings and drinks you add to a meal on some days: peanut butter, banana, coffee with milk. Nutrition is for one serving.', 'mizan' ) ) }</p>` +
+		`<div class="mz-xchips">${ extras()
+			.map( ( x ) => `<button type="button" class="mz-xchip" data-act="m-xedit" data-id="${ x.id }"><b>${ esc( x.name ) }</b><span>${ esc( [ x.amount, r0( Number( x.kcal ) || 0 ) + ' kcal' ].filter( Boolean ).join( ' · ' ) ) }</span></button>` )
+			.join( '' ) }<button type="button" class="mz-xchip mz-xnew" data-act="m-xnew">${ ic( 'plus', 15 ) }<b>${ esc( __( 'Add an extra', 'mizan' ) ) }</b></button></div></section>`
 	);
+}
+
+/** An extra: one serving of a topping or drink. `then( id )` runs once saved, before the dialog moves on. */
+export function editExtra( id, then ) {
+	const x = id ? item( id ) : { name: '', amount: '' };
+	openForm( {
+		title: id ? __( 'Edit extra', 'mizan' ) : __( 'New extra', 'mizan' ),
+		fields: [
+			{ name: 'name', label: __( 'Name', 'mizan' ), required: true, big: true, autofocus: true, placeholder: __( 'e.g. Peanut butter', 'mizan' ) },
+			{ name: 'amount', label: __( 'One serving', 'mizan' ), placeholder: __( 'e.g. 1 tbsp, 1 banana, 1 cup', 'mizan' ) },
+			{ name: 'kcal', label: 'kcal', type: 'number', half: true },
+			{ name: 'protein', label: __( 'Protein (g)', 'mizan' ), type: 'number', half: true },
+			{ name: 'carbs', label: __( 'Carbs (g)', 'mizan' ), type: 'number', half: true },
+			{ name: 'fat', label: __( 'Fat (g)', 'mizan' ), type: 'number', half: true },
+			{ name: 'fiber', label: __( 'Fiber (g)', 'mizan' ), type: 'number', half: true },
+		],
+		values: x,
+		save: async ( v ) => {
+			const saved = await saveItem( 'extra', id, v );
+			if ( saved && then ) {
+				then( saved.id );
+			}
+			return saved;
+		},
+		remove: id
+			? () => {
+				// Take it off every planned meal too, so no total counts a deleted extra.
+				items( 'plan' )
+					.filter( ( p ) => ( p.extras || [] ).some( ( r ) => r.extraId === id ) )
+					.forEach( ( p ) => saveItem( 'plan', p.id, { extras: p.extras.filter( ( r ) => r.extraId !== id ) } ) );
+				return deleteItem( id, __( 'Deleted.', 'mizan' ) );
+			}
+			: null,
+	} );
+}
+
+/**
+ * Portions and extras of one planned meal (owner, 2026-12-28): set when
+ * planning, changed in the morning when appetite says otherwise.
+ *
+ * @param {number} planId Plan item.
+ * @param {Object} draft  Unsaved { eat, extras } to reopen with (after adding an extra).
+ */
+export function adjustPlan( planId, draft ) {
+	const p = item( planId );
+	const m = p && item( p.mealId );
+	if ( ! m ) {
+		return;
+	}
+	const makes = Math.max( 1, Number( m.makes ) || 1 );
+	const start = draft || { eat: planEat( p, m ), extras: p.extras || [] };
+	start.extras = start.extras.filter( ( r ) => item( r.extraId ) );
+	const qty = ( xid ) => Number( ( start.extras.find( ( r ) => r.extraId === xid ) || {} ).qty ) || 0;
+	const step = ( n ) => `<span class="mz-step"><button class="nw-iconbtn nw-sqbtn" type="button" data-dec aria-label="${ esc( __( 'Less', 'mizan' ) ) }">${ ic( 'minus', 15 ) }</button><output data-q>${ trimQ( n ) }</output><button class="nw-iconbtn nw-sqbtn" type="button" data-inc aria-label="${ esc( __( 'More', 'mizan' ) ) }">${ ic( 'plus', 15 ) }</button></span>`;
+	const rows = extras()
+		.map( ( x ) => `<div class="mz-xrow${ qty( x.id ) ? ' nw-on' : '' }" data-x="${ x.id }"><div class="nw-grow"><b>${ esc( x.name ) }</b><small>${ esc( [ x.amount, r0( Number( x.kcal ) || 0 ) + ' kcal' ].filter( Boolean ).join( ' · ' ) ) }</small></div><button class="nw-iconbtn" type="button" data-xedit="${ x.id }" aria-label="${ esc( sprintf( __( 'Edit %s', 'mizan' ), x.name ) ) }">${ ic( 'pencil-simple', 15 ) }</button>${ step( qty( x.id ) ) }</div>` )
+		.join( '' );
+	const html =
+		`<div class="mz-xrow mz-xmeal" data-eat><div class="nw-grow"><b>${ esc( m.name ) }</b><small>${ esc( makes > 1 ? sprintf( __( 'Portions · the recipe makes %s', 'mizan' ), trimQ( makes ) ) : __( 'Portions', 'mizan' ) ) }</small></div>${ step( start.eat ) }</div>` +
+		`<div class="nw-label" style="margin:18px 0 8px">${ esc( __( 'Extras', 'mizan' ) ) }</div>` +
+		( rows ? `<div class="mz-xlist">${ rows }</div>` : `<p class="mz-hint">${ esc( __( 'No extras yet. Add the toppings and drinks you use: peanut butter, banana, coffee with milk…', 'mizan' ) ) }</p>` ) +
+		`<button class="nw-btn nw-sm nw-ghost" type="button" data-xnew style="margin-top:10px">${ ic( 'plus', 14 ) }${ esc( __( 'New extra', 'mizan' ) ) }</button>` +
+		`<p class="mz-hint mz-xtot" data-xtot></p>`;
+	const cat = MEAL_CATS().find( ( c ) => c[ 0 ] === p.slot ) || MEAL_CATS()[ 0 ];
+	let state = { eat: start.eat, extras: start.extras.map( ( r ) => ( { extraId: r.extraId, qty: r.qty } ) ) };
+	openForm( {
+		title: `${ cat[ 1 ] } · ${ fmt( p.date ) }`,
+		fields: [ { type: 'html', html } ],
+		save: () => saveItem( 'plan', planId, { eat: state.eat, extras: state.extras }, __( 'Saved.', 'mizan' ) ),
+		wire: ( form ) => {
+			const sum = () => {
+				const t = planTotals( p, state.eat, state.extras );
+				form.querySelector( '[data-xtot]' ).innerHTML = `<b>${ esc( __( 'This meal', 'mizan' ) ) }:</b> ${ esc( `${ r0( t.kcal ) } kcal · ${ r0( t.protein ) } g protein · ${ r0( t.carbs ) } g carbs · ${ r0( t.fat ) } g fat` ) }`;
+			};
+			const set = ( row, n ) => {
+				row.querySelector( '[data-q]' ).textContent = trimQ( n );
+				if ( row.hasAttribute( 'data-eat' ) ) {
+					state.eat = n;
+				} else {
+					const xid = Number( row.dataset.x );
+					state.extras = state.extras.filter( ( r ) => r.extraId !== xid );
+					if ( n > 0 ) {
+						state.extras.push( { extraId: xid, qty: n } );
+					}
+					row.classList.toggle( 'nw-on', n > 0 );
+				}
+				sum();
+			};
+			form.querySelectorAll( '[data-eat], [data-x]' ).forEach( ( row ) => {
+				const now = () => Number( row.querySelector( '[data-q]' ).textContent ) || 0;
+				// Portions go by halves (half a cake), never below half; extras by
+				// whole servings, and 0 takes the extra off.
+				const eat = row.hasAttribute( 'data-eat' );
+				row.querySelector( '[data-inc]' ).addEventListener( 'click', () => set( row, eat ? now() + 0.5 : Math.floor( now() ) + 1 ) );
+				row.querySelector( '[data-dec]' ).addEventListener( 'click', () => set( row, eat ? Math.max( 0.5, now() - 0.5 ) : Math.max( 0, Math.ceil( now() ) - 1 ) ) );
+			} );
+			const reopen = () => adjustPlan( planId, state );
+			form.querySelectorAll( '[data-xedit]' ).forEach( ( b ) => b.addEventListener( 'click', () => {
+				editExtra( Number( b.dataset.xedit ) );
+				onBack( reopen );
+			} ) );
+			form.querySelector( '[data-xnew]' ).addEventListener( 'click', () => {
+				// A new extra goes straight onto this meal (×1); Back reopens with it.
+				editExtra( null, ( xid ) => ( state = { eat: state.eat, extras: state.extras.concat( [ { extraId: xid, qty: 1 } ] ) } ) );
+				onBack( reopen );
+			} );
+			sum();
+		},
+	} );
 }
 
 export const setMealCat = ( v ) => {
@@ -945,7 +1097,7 @@ export function pickMeal( date, slot ) {
 		: `<div class="mz-pempty" style="${ cpair( cat[ 2 ] ) }"><span class="mz-pico">${ ic( cat[ 3 ], 26 ) }</span><b>${ esc( sprintf( __( 'No %s meals in your library yet', 'mizan' ), cat[ 1 ].toLowerCase() ) ) }</b><span>${ esc( __( 'Add your own meal once: photo, ingredients and video link. Then it is one click here, every week.', 'mizan' ) ) }</span><button class="nw-btn nw-primary" type="button" data-add-meal>${ ic( 'plus', 15 ) }${ esc( __( 'Add my meal', 'mizan' ) ) }</button></div>`;
 	openDialog(
 		`${ cat[ 1 ] } · ${ fmt( date ) }`,
-		rows + `<div class="nw-dlg-actions"><label class="mz-checkrow"><input type="checkbox" data-every> ${ esc( __( 'Same meal every day this week', 'mizan' ) ) }</label><span class="nw-sp"></span>${ current ? `<button class="nw-btn nw-ghost" type="button" data-unplan>${ esc( __( 'Remove', 'mizan' ) ) }</button>` : '' }<button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Close', 'mizan' ) ) }</button></div>`,
+		rows + `<div class="nw-dlg-actions"><label class="mz-checkrow"><input type="checkbox" data-every> ${ esc( __( 'Same meal every day this week', 'mizan' ) ) }</label><span class="nw-sp"></span>${ current ? `<button class="nw-btn nw-ghost" type="button" data-unplan>${ esc( __( 'Remove', 'mizan' ) ) }</button><button class="nw-btn" type="button" data-adjust>${ ic( 'sliders-horizontal', 15 ) }${ esc( __( 'Portions & extras', 'mizan' ) ) }</button>` : '' }<button class="nw-btn nw-ghost" type="submit" value="cancel" formnovalidate>${ esc( __( 'Close', 'mizan' ) ) }</button></div>`,
 		async () => true
 	);
 	const form = document.getElementById( 'nw-dlg-form' );
@@ -960,9 +1112,14 @@ export function pickMeal( date, slot ) {
 		const targets = every ? weekDates().map( iso ) : [ date ];
 		for ( const d of targets ) {
 			const p = planFor( d, slot );
-			await saveItem( 'plan', p ? p.id : null, { date: d, slot, mealId } );
+			// Another meal starts from its own portions; extras (coffee…) stay.
+			await saveItem( 'plan', p ? p.id : null, Object.assign( { date: d, slot, mealId }, p && p.mealId === mealId ? {} : { eat: 0 } ) );
 		}
 	} ) );
+	const adj = form.querySelector( '[data-adjust]' );
+	if ( adj ) {
+		adj.addEventListener( 'click', () => adjustPlan( current.id ) );
+	}
 	const add = form.querySelector( '[data-add-meal]' );
 	if ( add ) {
 		add.addEventListener( 'click', () => editMeal( null, slot ) );
@@ -986,7 +1143,7 @@ export async function copyWeek() {
 				const nd = new Date( parse( d ) );
 				nd.setDate( nd.getDate() + 7 );
 				const target = planFor( iso( nd ), slot );
-				await saveItem( 'plan', target ? target.id : null, { date: iso( nd ), slot, mealId: p.mealId } );
+				await saveItem( 'plan', target ? target.id : null, { date: iso( nd ), slot, mealId: p.mealId, eat: Number( p.eat ) || 0, extras: p.extras || [] } );
 				n++;
 			}
 		}

@@ -213,6 +213,9 @@ final class ImportController extends Controller {
 		if ( 'session' === $type && isset( $d['sets'] ) ) {
 			$d['sets'] = $rows( $d['sets'], 'exId' );
 		}
+		if ( 'plan' === $type && isset( $d['extras'] ) ) {
+			$d['extras'] = $rows( $d['extras'], 'extraId' );
+		}
 		if ( 'day' === $type && isset( $d['exercises'] ) ) {
 			$d['exercises'] = $rows( $d['exercises'], 'exId' );
 		}

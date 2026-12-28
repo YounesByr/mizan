@@ -118,7 +118,7 @@ final class Server {
 							'title'   => 'Mizan',
 							'version' => MIZAN_VERSION,
 						),
-						'instructions'    => 'Mizan is Younes\'s personal life organizer. "Your three" are the tasks in status now (at most three): today\'s focus. Use get_today for the day, week_summary for a weekly review, plan_three to set tomorrow\'s three in the evening, add_meal and plan_meal for meals (only meals he gives you; never invent one). Dates are in the site\'s time zone.',
+						'instructions'    => 'Mizan is Younes\'s personal life organizer. "Your three" are the tasks in status now (at most three): today\'s focus. Use get_today for the day, week_summary for a weekly review, plan_three to set tomorrow\'s three in the evening, add_meal, add_extra and plan_meal for meals (only meals and extras he gives you; never invent one). On a planned meal, portions and extras (toppings, coffee) can change per day. Dates are in the site\'s time zone.',
 					)
 				);
 			case 'ping':

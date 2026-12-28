@@ -21,7 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * Field kinds: line (one line of text), text (several lines), num (a number),
  * int, bool, date (Y-m-d), month (Y-m), url, media (an attachment id),
  * enum:a|b|c, lines (a list of lines), sets (workout sets), plan (program
- * exercises), ingredients (meal ingredients), suggestions (review).
+ * exercises), ingredients (meal ingredients), addons (extras on a planned
+ * meal), suggestions (review).
  */
 final class ItemTypes {
 
@@ -71,10 +72,25 @@ final class ItemTypes {
 			'makes'       => 'num',
 			'eat'         => 'num',
 		),
+		// Extras (owner, 2026-12-28): toppings and drinks added to a meal on
+		// the day (peanut butter, banana, coffee with milk). Nutrition is per
+		// one `amount`.
+		'extra'    => array(
+			'name'    => 'line',
+			'amount'  => 'line',
+			'kcal'    => 'num',
+			'protein' => 'num',
+			'carbs'   => 'num',
+			'fat'     => 'num',
+			'fiber'   => 'num',
+		),
 		'plan'     => array(
 			'date'   => 'date',
 			'slot'   => 'enum:breakfast|lunch|snack|dinner',
 			'mealId' => 'int',
+			// What you eat that day: portions (0 = the meal's own `eat`) and extras.
+			'eat'    => 'num',
+			'extras' => 'addons',
 		),
 		// Money.
 		'tx'       => array(
@@ -244,6 +260,20 @@ final class ItemTypes {
 						'carbs'   => 'num',
 						'fat'     => 'num',
 						'fiber'   => 'num',
+					)
+				);
+			case 'addons':
+				return array_values(
+					array_filter(
+						self::rows(
+							$value,
+							20,
+							array(
+								'extraId' => 'int',
+								'qty'     => 'num',
+							)
+						),
+						static fn( $r ) => $r['extraId'] > 0 && $r['qty'] > 0
 					)
 				);
 			case 'suggestions':
