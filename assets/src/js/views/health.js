@@ -803,11 +803,6 @@ const byWeight = ( x ) => Number( x && x.per ) > 0;
 const xFactor = ( x, qty ) => ( Number( qty ) || 0 ) / ( byWeight( x ) ? Number( x.per ) : 1 );
 const xUnit = ( x ) => ( x && x.unit === 'ml' ? 'ml' : 'g' );
 const xAmount = ( x, qty ) => ( byWeight( x ) ? `${ trimQ( qty ) } ${ xUnit( x ) }` : `×${ trimQ( qty ) }` );
-/** "588 kcal / 100 g · usual 15 g" (or "1 tbsp · 95 kcal" for a 1.12.0 extra). */
-const xInfo = ( x ) =>
-	byWeight( x )
-		? [ `${ r0( Number( x.kcal ) || 0 ) } kcal / ${ trimQ( x.per ) } ${ xUnit( x ) }`, Number( x.usual ) ? sprintf( __( 'usual %s', 'mizan' ), xAmount( x, x.usual ) ) : '' ].filter( Boolean ).join( ' · ' )
-		: [ x.amount, r0( Number( x.kcal ) || 0 ) + ' kcal' ].filter( Boolean ).join( ' · ' );
 /** "Peanut butter 30 g · Banana 120 g" for a planned slot. */
 const extrasLine = ( p ) =>
 	( ( p && p.extras ) || [] )
@@ -916,34 +911,92 @@ function vLibrary() {
 			.map( ( [ k, l, , i ] ) => `<button class="nw-tab${ ui.mealCat === k ? ' nw-on' : '' }" type="button" role="tab" aria-selected="${ ui.mealCat === k }" data-act="m-cat" data-v="${ k }">${ ui.mealCat === k ? icf( i, 16 ) : ic( i, 16 ) }${ esc( l ) }<span class="mz-cn">${ n( k ) }</span></button>` )
 			.join( '' ) }</div>` +
 		`<div class="mz-meals">${ shown.map( card ).join( '' ) }${ placeholders.map( ph ).join( '' ) }</div>` +
-		`<div class="nw-label" style="margin-top:28px">${ esc( __( 'Extras', 'mizan' ) ) }<span class="nw-n">${ extras().length }</span></div><p class="mz-hint" style="margin:-4px 0 12px">${ esc( __( 'Toppings and drinks you add to a meal on some days: peanut butter, banana, coffee with milk. Weighed in grams; nutrition per 100 g, as on the label.', 'mizan' ) ) }</p>` +
-		`<div class="mz-xchips">${ extras()
-			.map( ( x ) => `<button type="button" class="mz-xchip" data-act="m-xedit" data-id="${ x.id }"><b>${ esc( x.name ) }</b><span>${ esc( xInfo( x ) ) }</span></button>` )
-			.join( '' ) }<button type="button" class="mz-xchip mz-xnew" data-act="m-xnew">${ ic( 'plus', 15 ) }<b>${ esc( __( 'Add an extra', 'mizan' ) ) }</b></button></div></section>`
+		vFoods() +
+		`</section>`
 	);
 }
 
-/** An extra: one serving of a topping or drink. `then( id )` runs once saved, before the dialog moves on. */
+/*
+ * Foods (owner, 2026-12-29): one list for recipe ingredients and day extras,
+ * each food once with its nutrition per 100 g or 100 ml (stored as type
+ * `extra`). Rows look like a food-tracker list: photo, name, brand, then
+ * calories for the usual amount, and a + button where it adds.
+ */
+const foods = () =>
+	extras()
+		.filter( byWeight )
+		.sort( ( a, b ) => String( a.name ).localeCompare( String( b.name ) ) );
+/** Calorie density dot: light, medium, rich. */
+const kDot = ( x ) => ( Number( x.kcal ) < 120 ? 'mz-dl' : Number( x.kcal ) < 300 ? 'mz-dm' : 'mz-dh' );
+/** "93 kcal, 15 g" for the usual amount, else per 100. */
+const foodInfo = ( x ) => {
+	const g = Number( x.usual ) || Number( x.per ) || 100;
+	return `${ r0( ( Number( x.kcal ) || 0 ) * xFactor( x, g ) ) } kcal, ${ trimQ( g ) } ${ xUnit( x ) }`;
+};
+const foodThumb = ( x ) => `<span class="mz-fthumb">${ x.imgUrl ? `<img src="${ esc( x.imgUrl ) }" alt="">` : `<b>${ esc( String( x.name || '?' ).trim().charAt( 0 ).toUpperCase() ) }</b>` }</span>`;
+/** One food row. `end` is the trailing button (or none). */
+const foodRow = ( x, end = '', attrs = '' ) =>
+	`<div class="mz-frow"${ attrs }>${ foodThumb( x ) }<span class="mz-fmain"><b>${ esc( x.name ) }</b>${ x.brand ? `<small class="mz-fbrand">${ esc( x.brand ) }</small>` : '' }<small class="mz-finfo"><i class="${ kDot( x ) }"></i>${ esc( foodInfo( x ) ) }</small></span>${ end }</div>`;
+
+function vFoods() {
+	const list = foods();
+	const old = extras().filter( ( x ) => ! byWeight( x ) );
+	return (
+		`<div class="nw-view-head" style="margin:40px 0 14px"><div><h2 class="mz-h2">${ esc( __( 'Foods', 'mizan' ) ) }<span class="mz-cn">${ list.length }</span></h2><p>${ esc( __( 'Each food once, with its nutrition per 100 g from the label. Meals take their ingredients from here, and planned meals their extras.', 'mizan' ) ) }</p></div><div class="nw-acts">${ btn( 'm-xnew', __( 'Add food', 'mizan' ), 'plus' ) }</div></div>` +
+		( list.length
+			? `<div class="mz-flist">${ list.map( ( x ) => `<button type="button" class="mz-fbtn" data-act="m-xedit" data-id="${ x.id }">${ foodRow( x, `<span class="mz-fend">${ ic( 'pencil-simple', 16 ) }</span>` ) }</button>` ).join( '' ) }</div>`
+			: `<p class="mz-hint">${ esc( __( 'No foods yet. Add the ones you cook with: oats, eggs, milk, peanut butter…', 'mizan' ) ) }</p>` ) +
+		( old.length ? `<p class="mz-hint" style="margin-top:12px">${ esc( sprintf( __( 'Saved per serving before 1.12.1: %s. Open one and enter its values per 100 g to use it as a food.', 'mizan' ), old.map( ( x ) => x.name ).join( ', ' ) ) ) }</p><div class="mz-flist">${ old.map( ( x ) => `<button type="button" class="mz-fbtn" data-act="m-xedit" data-id="${ x.id }">${ foodRow( x, `<span class="mz-fend">${ ic( 'pencil-simple', 16 ) }</span>` ) }</button>` ).join( '' ) }</div>` : '' )
+	);
+}
+
+/** Rewrite the copied values of every recipe ingredient taken from a food. */
+async function syncFood( food ) {
+	for ( const m of meals() ) {
+		const ings = m.ingredients || [];
+		if ( ings.some( ( g ) => Number( g.foodId ) === food.id ) ) {
+			await saveItem( 'meal', m.id, { ingredients: ings.map( ( g ) => ( Number( g.foodId ) === food.id ? fromFood( food, g.grams ) : g ) ) } );
+		}
+	}
+}
+/** An ingredient row from a food and its weight (values kept as a copy). */
+const fromFood = ( x, grams ) => {
+	const g = Number( grams ) || 0;
+	const row = { foodId: x.id, grams: g, name: x.name, amount: `${ trimQ( g ) } ${ xUnit( x ) }` };
+	MACROS.forEach( ( k ) => ( row[ k ] = Math.round( ( Number( x[ k ] ) || 0 ) * xFactor( x, g ) * 10 ) / 10 ) );
+	return row;
+};
+
+const FOOD_FIELDS = () => [
+	{ name: 'kcal', label: 'kcal', type: 'number', half: true },
+	{ name: 'protein', label: __( 'Protein (g)', 'mizan' ), type: 'number', half: true },
+	{ name: 'carbs', label: __( 'Carbs (g)', 'mizan' ), type: 'number', half: true },
+	{ name: 'fat', label: __( 'Fat (g)', 'mizan' ), type: 'number', half: true },
+	{ name: 'fiber', label: __( 'Fiber (g)', 'mizan' ), type: 'number', half: true },
+];
+
+/** A food of the Foods list. `then( id )` runs once saved, before the dialog moves on. */
 export function editExtra( id, then ) {
-	const x = id ? item( id ) : { name: '', unit: 'g', usual: '' };
+	const x = id ? item( id ) : { name: '', unit: 'g', usual: '', brand: '', img: 0 };
 	// A 1.12.0 extra (per serving) is shown as it is; saving it here turns it to per 100 g.
 	const old = id && ! byWeight( x );
 	openForm( {
-		title: id ? __( 'Edit extra', 'mizan' ) : __( 'New extra', 'mizan' ),
+		title: id ? __( 'Edit food', 'mizan' ) : __( 'New food', 'mizan' ),
 		fields: [
 			{ name: 'name', label: __( 'Name', 'mizan' ), required: true, big: true, autofocus: true, placeholder: __( 'e.g. Peanut butter', 'mizan' ) },
+			{ name: 'img', label: __( 'Photo', 'mizan' ), type: 'image', url: x.imgUrl },
+			{ name: 'brand', label: __( 'Brand (optional)', 'mizan' ), placeholder: __( 'e.g. Jaouda', 'mizan' ) },
 			{ name: 'unit', label: __( 'Weighed in', 'mizan' ), type: 'select', half: true, options: [ [ 'g', __( 'Grams (g)', 'mizan' ) ], [ 'ml', __( 'Millilitres (ml)', 'mizan' ) ] ] },
-			{ name: 'usual', label: __( 'Usual amount', 'mizan' ), type: 'number', half: true, placeholder: __( 'e.g. 15', 'mizan' ) },
+			{ name: 'usual', label: __( 'Usual amount (one egg = 50)', 'mizan' ), type: 'number', half: true, placeholder: __( 'e.g. 15', 'mizan' ) },
 			{ type: 'html', html: `<div class="nw-label" style="margin:6px 0 10px">${ esc( __( 'Nutrition per 100 g or 100 ml (from the label)', 'mizan' ) ) }</div>${ old ? `<p class="mz-hint" style="margin:-4px 0 10px">${ esc( sprintf( __( 'These values were entered per serving (%s). Enter them per 100 g or 100 ml now.', 'mizan' ), x.amount || '1' ) ) }</p>` : '' }` },
-			{ name: 'kcal', label: 'kcal', type: 'number', half: true },
-			{ name: 'protein', label: __( 'Protein (g)', 'mizan' ), type: 'number', half: true },
-			{ name: 'carbs', label: __( 'Carbs (g)', 'mizan' ), type: 'number', half: true },
-			{ name: 'fat', label: __( 'Fat (g)', 'mizan' ), type: 'number', half: true },
-			{ name: 'fiber', label: __( 'Fiber (g)', 'mizan' ), type: 'number', half: true },
+			...FOOD_FIELDS(),
 		],
 		values: Object.assign( {}, x, { unit: xUnit( x ), usual: x.usual || '' } ),
 		save: async ( v ) => {
 			const saved = await saveItem( 'extra', id, Object.assign( v, { per: 100 } ) );
+			if ( saved && id ) {
+				syncFood( saved );
+			}
 			if ( saved && then ) {
 				then( saved.id );
 			}
@@ -951,10 +1004,13 @@ export function editExtra( id, then ) {
 		},
 		remove: id
 			? () => {
-				// Take it off every planned meal too, so no total counts a deleted extra.
+				// Off every planned meal too; recipe rows keep their copied values.
 				items( 'plan' )
 					.filter( ( p ) => ( p.extras || [] ).some( ( r ) => r.extraId === id ) )
 					.forEach( ( p ) => saveItem( 'plan', p.id, { extras: p.extras.filter( ( r ) => r.extraId !== id ) } ) );
+				meals()
+					.filter( ( m ) => ( m.ingredients || [] ).some( ( g ) => Number( g.foodId ) === id ) )
+					.forEach( ( m ) => saveItem( 'meal', m.id, { ingredients: m.ingredients.map( ( g ) => ( Number( g.foodId ) === id ? Object.assign( {}, g, { foodId: 0 } ) : g ) ) } ) );
 				return deleteItem( id, __( 'Deleted.', 'mizan' ) );
 			}
 			: null,
@@ -962,98 +1018,162 @@ export function editExtra( id, then ) {
 }
 
 /**
+ * The food picker, inside the open dialog: search, rows with +, and a short
+ * form to add a food that is not in the list yet. `pick( food )` adds it.
+ *
+ * @param {Element}  box  Where it opens.
+ * @param {Function} pick Called with the food.
+ */
+function foodPicker( box, pick ) {
+	if ( box.firstChild ) {
+		box.innerHTML = '';
+		return;
+	}
+	const rows = ( q ) => {
+		const w = q.trim().toLowerCase();
+		const list = foods().filter( ( x ) => ! w || ( x.name + ' ' + ( x.brand || '' ) ).toLowerCase().includes( w ) );
+		return list.length
+			? list.map( ( x ) => foodRow( x, `<button class="mz-fadd" type="button" data-fpick="${ x.id }" aria-label="${ esc( sprintf( __( 'Add %s', 'mizan' ), x.name ) ) }">${ ic( 'plus', 18 ) }</button>` ) ).join( '' )
+			: `<p class="mz-hint" style="padding:10px 4px">${ esc( w ? __( 'Not in your foods yet.', 'mizan' ) : __( 'No foods yet.', 'mizan' ) ) }</p>`;
+	};
+	box.innerHTML = `<div class="mz-fpick"><div class="mz-fptop"><label class="nw-qs-field" style="height:40px;flex:1">${ ic( 'magnifying-glass' ) }<input type="search" data-fq placeholder="${ esc( __( 'Search my foods', 'mizan' ) ) }"></label><button class="nw-btn nw-sm" type="button" data-fnew>${ ic( 'plus', 14 ) }${ esc( __( 'New food', 'mizan' ) ) }</button></div><div class="mz-fpnew" data-fform hidden></div><div class="mz-fplist" data-flist>${ rows( '' ) }</div></div>`;
+	const q = box.querySelector( '[data-fq]' );
+	q.focus();
+	q.addEventListener( 'input', () => ( box.querySelector( '[data-flist]' ).innerHTML = rows( q.value ) ) );
+	q.addEventListener( 'keydown', ( e ) => e.key === 'Enter' && e.preventDefault() );
+	box.querySelector( '[data-flist]' ).addEventListener( 'click', ( e ) => {
+		const b = e.target.closest( '[data-fpick]' );
+		if ( b ) {
+			pick( item( Number( b.dataset.fpick ) ) );
+			box.innerHTML = '';
+		}
+	} );
+	// A new food in place, so the meal being edited is not lost; its photo can be added later in Foods.
+	box.querySelector( '[data-fnew]' ).addEventListener( 'click', () => {
+		const f = box.querySelector( '[data-fform]' );
+		f.hidden = ! f.hidden;
+		if ( f.hidden ) {
+			return;
+		}
+		const num = ( k, l ) => `<label class="mz-fnum"><span>${ esc( l ) }</span><input class="nw-input" type="number" step="any" min="0" inputmode="decimal" data-nf="${ k }" placeholder="0"></label>`;
+		f.innerHTML =
+			`<input class="nw-input" data-nf="name" placeholder="${ esc( __( 'Name, e.g. Oats', 'mizan' ) ) }" value="${ esc( q.value.trim() ) }">` +
+			`<div class="mz-fnums"><label class="mz-fnum"><span>${ esc( __( 'Unit', 'mizan' ) ) }</span><select class="nw-input" data-nf="unit"><option value="g">g</option><option value="ml">ml</option></select></label>${ num( 'usual', __( 'Usual', 'mizan' ) ) }</div>` +
+			`<div class="nw-label" style="margin:4px 0 0">${ esc( __( 'Per 100 g or 100 ml', 'mizan' ) ) }</div>` +
+			`<div class="mz-fnums">${ num( 'kcal', 'kcal' ) }${ num( 'protein', __( 'Protein', 'mizan' ) ) }${ num( 'carbs', __( 'Carbs', 'mizan' ) ) }${ num( 'fat', __( 'Fat', 'mizan' ) ) }${ num( 'fiber', __( 'Fiber', 'mizan' ) ) }</div>` +
+			`<button class="nw-btn nw-sm nw-primary" type="button" data-fsave>${ esc( __( 'Save food and add', 'mizan' ) ) }</button>`;
+		f.querySelector( '[data-nf="name"]' ).focus();
+		f.querySelector( '[data-fsave]' ).addEventListener( 'click', async () => {
+			const v = { per: 100 };
+			f.querySelectorAll( '[data-nf]' ).forEach( ( el ) => ( v[ el.dataset.nf ] = [ 'name', 'unit' ].includes( el.dataset.nf ) ? el.value.trim() : Number( el.value ) || 0 ) );
+			if ( ! v.name ) {
+				f.querySelector( '[data-nf="name"]' ).focus();
+				return;
+			}
+			const saved = await saveItem( 'extra', null, v, __( 'Food saved.', 'mizan' ) );
+			if ( saved && saved.id ) {
+				pick( saved );
+				box.innerHTML = '';
+			}
+		} );
+	} );
+}
+
+/**
  * Portions and extras of one planned meal (owner, 2026-12-28): set when
- * planning, changed in the morning when appetite says otherwise.
+ * planning, changed in the morning when appetite says otherwise. Extras come
+ * from Foods, weighed in grams.
  *
  * @param {number} planId Plan item.
- * @param {Object} draft  Unsaved { eat, extras } to reopen with (after adding an extra).
  */
-export function adjustPlan( planId, draft ) {
+export function adjustPlan( planId ) {
 	const p = item( planId );
 	const m = p && item( p.mealId );
 	if ( ! m ) {
 		return;
 	}
 	const makes = Math.max( 1, Number( m.makes ) || 1 );
-	const start = draft || { eat: planEat( p, m ), extras: p.extras || [] };
-	start.extras = start.extras.filter( ( r ) => item( r.extraId ) );
-	const qty = ( xid ) => Number( ( start.extras.find( ( r ) => r.extraId === xid ) || {} ).qty ) || 0;
-	const step = ( n ) => `<span class="mz-step"><button class="nw-iconbtn nw-sqbtn" type="button" data-dec aria-label="${ esc( __( 'Less', 'mizan' ) ) }">${ ic( 'minus', 15 ) }</button><output data-q>${ trimQ( n ) }</output><button class="nw-iconbtn nw-sqbtn" type="button" data-inc aria-label="${ esc( __( 'More', 'mizan' ) ) }">${ ic( 'plus', 15 ) }</button></span>`;
-	// Grams: type the weight, or step by 5 g; + from 0 puts the usual amount.
-	const grams = ( x, n ) => `<span class="mz-step"><button class="nw-iconbtn nw-sqbtn" type="button" data-dec aria-label="${ esc( __( 'Less', 'mizan' ) ) }">${ ic( 'minus', 15 ) }</button><label class="mz-qbox"><input type="number" min="0" step="any" inputmode="decimal" data-qin value="${ n ? trimQ( n ) : '' }" placeholder="0" aria-label="${ esc( sprintf( __( '%1$s, in %2$s', 'mizan' ), x.name, xUnit( x ) ) ) }"><span>${ xUnit( x ) }</span></label><button class="nw-iconbtn nw-sqbtn" type="button" data-inc aria-label="${ esc( __( 'More', 'mizan' ) ) }">${ ic( 'plus', 15 ) }</button></span>`;
-	const rows = extras()
-		.map( ( x ) => `<div class="mz-xrow${ qty( x.id ) ? ' nw-on' : '' }" data-x="${ x.id }"${ byWeight( x ) ? ' data-w' : '' }><div class="nw-grow"><b>${ esc( x.name ) }</b><small>${ esc( xInfo( x ) ) }</small></div><button class="nw-iconbtn" type="button" data-xedit="${ x.id }" aria-label="${ esc( sprintf( __( 'Edit %s', 'mizan' ), x.name ) ) }">${ ic( 'pencil-simple', 15 ) }</button>${ byWeight( x ) ? grams( x, qty( x.id ) ) : step( qty( x.id ) ) }</div>` )
-		.join( '' );
+	const state = { eat: planEat( p, m ), extras: ( p.extras || [] ).filter( ( r ) => item( r.extraId ) ).map( ( r ) => ( { extraId: r.extraId, qty: r.qty } ) ) };
+	const stepper = ( n ) => `<span class="mz-step"><button class="nw-iconbtn nw-sqbtn" type="button" data-dec aria-label="${ esc( __( 'Less', 'mizan' ) ) }">${ ic( 'minus', 15 ) }</button><output data-q>${ trimQ( n ) }</output><button class="nw-iconbtn nw-sqbtn" type="button" data-inc aria-label="${ esc( __( 'More', 'mizan' ) ) }">${ ic( 'plus', 15 ) }</button></span>`;
 	const html =
-		`<div class="mz-xrow mz-xmeal" data-eat><div class="nw-grow"><b>${ esc( m.name ) }</b><small>${ esc( makes > 1 ? sprintf( __( 'Portions · the recipe makes %s', 'mizan' ), trimQ( makes ) ) : __( 'Portions', 'mizan' ) ) }</small></div>${ step( start.eat ) }</div>` +
-		`<div class="nw-label" style="margin:18px 0 8px">${ esc( __( 'Extras', 'mizan' ) ) }</div>` +
-		( rows ? `<div class="mz-xlist">${ rows }</div>` : `<p class="mz-hint">${ esc( __( 'No extras yet. Add the toppings and drinks you use: peanut butter, banana, coffee with milk…', 'mizan' ) ) }</p>` ) +
-		`<button class="nw-btn nw-sm nw-ghost" type="button" data-xnew style="margin-top:10px">${ ic( 'plus', 14 ) }${ esc( __( 'New extra', 'mizan' ) ) }</button>` +
+		`<div class="mz-xrow mz-xmeal" data-eat><div class="nw-grow"><b>${ esc( m.name ) }</b><small>${ esc( makes > 1 ? sprintf( __( 'Portions · the recipe makes %s', 'mizan' ), trimQ( makes ) ) : __( 'Portions', 'mizan' ) ) }</small></div>${ stepper( state.eat ) }</div>` +
+		`<div class="nw-label" style="margin:18px 0 8px">${ esc( __( 'Extras', 'mizan' ) ) }</div><div class="mz-xlist" data-xlist></div>` +
+		`<button class="nw-btn nw-sm nw-ghost" type="button" data-xadd style="margin-top:10px">${ ic( 'plus', 14 ) }${ esc( __( 'Add an extra from my foods', 'mizan' ) ) }</button><div data-xpick></div>` +
 		`<p class="mz-hint mz-xtot" data-xtot></p>`;
 	const cat = MEAL_CATS().find( ( c ) => c[ 0 ] === p.slot ) || MEAL_CATS()[ 0 ];
-	let state = { eat: start.eat, extras: start.extras.map( ( r ) => ( { extraId: r.extraId, qty: r.qty } ) ) };
 	openForm( {
 		title: `${ cat[ 1 ] } · ${ fmt( p.date ) }`,
 		fields: [ { type: 'html', html } ],
 		save: () => saveItem( 'plan', planId, { eat: state.eat, extras: state.extras }, __( 'Saved.', 'mizan' ) ),
 		wire: ( form ) => {
+			const list = form.querySelector( '[data-xlist]' );
 			const sum = () => {
 				const t = planTotals( p, state.eat, state.extras );
 				form.querySelector( '[data-xtot]' ).innerHTML = `<b>${ esc( __( 'This meal', 'mizan' ) ) }:</b> ${ esc( `${ r0( t.kcal ) } kcal · ${ r0( t.protein ) } g protein · ${ r0( t.carbs ) } g carbs · ${ r0( t.fat ) } g fat` ) }`;
 			};
-			const set = ( row, n, typed ) => {
-				const q = row.querySelector( '[data-q]' );
-				const qin = row.querySelector( '[data-qin]' );
-				if ( q ) {
-					q.textContent = trimQ( n );
-				} else if ( ! typed ) {
-					qin.value = n ? trimQ( n ) : '';
-				}
-				if ( row.hasAttribute( 'data-eat' ) ) {
-					state.eat = n;
-				} else {
-					const xid = Number( row.dataset.x );
-					state.extras = state.extras.filter( ( r ) => r.extraId !== xid );
-					if ( n > 0 ) {
-						state.extras.push( { extraId: xid, qty: n } );
-					}
-					row.classList.toggle( 'nw-on', n > 0 );
+			const grams = ( x, n ) => `<span class="mz-step"><button class="nw-iconbtn nw-sqbtn" type="button" data-dec aria-label="${ esc( __( 'Less', 'mizan' ) ) }">${ ic( 'minus', 15 ) }</button><label class="mz-qbox"><input type="number" min="0" step="any" inputmode="decimal" data-qin value="${ trimQ( n ) }" aria-label="${ esc( sprintf( __( '%1$s, in %2$s', 'mizan' ), x.name, xUnit( x ) ) ) }"><span>${ byWeight( x ) ? xUnit( x ) : '×' }</span></label><button class="nw-iconbtn nw-sqbtn" type="button" data-inc aria-label="${ esc( __( 'More', 'mizan' ) ) }">${ ic( 'plus', 15 ) }</button></span>`;
+			const draw = () => {
+				list.innerHTML = state.extras.length
+					? state.extras.map( ( r ) => {
+						const x = item( r.extraId );
+						return foodRow( x, `${ grams( x, r.qty ) }<button class="nw-iconbtn" type="button" data-xdel aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 15 ) }</button>`, ` data-x="${ x.id }"` );
+					} ).join( '' )
+					: `<p class="mz-hint" style="margin:0">${ esc( __( 'No extras on this meal.', 'mizan' ) ) }</p>`;
+				sum();
+			};
+			const setQty = ( xid, n ) => {
+				const r = state.extras.find( ( e ) => e.extraId === xid );
+				if ( r ) {
+					r.qty = n;
 				}
 				sum();
 			};
-			form.querySelectorAll( '[data-eat], [data-x]' ).forEach( ( row ) => {
-				const qin = row.querySelector( '[data-qin]' );
-				const now = () => Math.max( 0, Number( qin ? qin.value : row.querySelector( '[data-q]' ).textContent ) || 0 );
-				const eat = row.hasAttribute( 'data-eat' );
-				if ( qin ) {
-					// Grams: 5 g steps; + from nothing puts the usual amount; 0 takes it off.
-					const x = item( Number( row.dataset.x ) );
-					qin.addEventListener( 'input', () => set( row, now(), true ) );
-					row.querySelector( '[data-inc]' ).addEventListener( 'click', () => set( row, now() ? Math.floor( now() / 5 ) * 5 + 5 : Number( x.usual ) || 10 ) );
-					row.querySelector( '[data-dec]' ).addEventListener( 'click', () => set( row, Math.max( 0, Math.ceil( now() / 5 ) * 5 - 5 ) ) );
+			list.addEventListener( 'click', ( e ) => {
+				const row = e.target.closest( '[data-x]' );
+				if ( ! row ) {
 					return;
 				}
-				// Portions go by halves (half a cake), never below half; a
-				// per-serving extra (1.12.0) by whole servings, 0 takes it off.
-				row.querySelector( '[data-inc]' ).addEventListener( 'click', () => set( row, eat ? now() + 0.5 : Math.floor( now() ) + 1 ) );
-				row.querySelector( '[data-dec]' ).addEventListener( 'click', () => set( row, eat ? Math.max( 0.5, now() - 0.5 ) : Math.max( 0, Math.ceil( now() ) - 1 ) ) );
+				const xid = Number( row.dataset.x );
+				const x = item( xid );
+				const qin = row.querySelector( '[data-qin]' );
+				const now = Math.max( 0, Number( qin.value ) || 0 );
+				const by = byWeight( x ) ? 5 : 1;
+				if ( e.target.closest( '[data-xdel]' ) ) {
+					state.extras = state.extras.filter( ( r ) => r.extraId !== xid );
+					draw();
+					return;
+				}
+				const n = e.target.closest( '[data-inc]' ) ? Math.floor( now / by ) * by + by : e.target.closest( '[data-dec]' ) ? Math.max( by, Math.ceil( now / by ) * by - by ) : null;
+				if ( n !== null ) {
+					qin.value = trimQ( n );
+					setQty( xid, n );
+				}
 			} );
-			const reopen = () => adjustPlan( planId, state );
-			form.querySelectorAll( '[data-xedit]' ).forEach( ( b ) => b.addEventListener( 'click', () => {
-				editExtra( Number( b.dataset.xedit ) );
-				onBack( reopen );
-			} ) );
-			form.querySelector( '[data-xnew]' ).addEventListener( 'click', () => {
-				// A new extra goes straight onto this meal at its usual amount; Back reopens with it.
-				editExtra( null, ( xid ) => {
-					const n = Number( ( item( xid ) || {} ).usual ) || 0;
-					if ( n ) {
-						state = { eat: state.eat, extras: state.extras.concat( [ { extraId: xid, qty: n } ] ) };
+			list.addEventListener( 'input', ( e ) => {
+				const row = e.target.closest( '[data-x]' );
+				if ( row && e.target.matches( '[data-qin]' ) ) {
+					setQty( Number( row.dataset.x ), Math.max( 0, Number( e.target.value ) || 0 ) );
+				}
+			} );
+			// Portions go by halves (half a cake), never below half.
+			const eatRow = form.querySelector( '[data-eat]' );
+			const out = eatRow.querySelector( '[data-q]' );
+			const setEat = ( n ) => {
+				state.eat = n;
+				out.textContent = trimQ( n );
+				sum();
+			};
+			eatRow.querySelector( '[data-inc]' ).addEventListener( 'click', () => setEat( state.eat + 0.5 ) );
+			eatRow.querySelector( '[data-dec]' ).addEventListener( 'click', () => setEat( Math.max( 0.5, state.eat - 0.5 ) ) );
+			form.querySelector( '[data-xadd]' ).addEventListener( 'click', () =>
+				foodPicker( form.querySelector( '[data-xpick]' ), ( x ) => {
+					if ( ! state.extras.some( ( r ) => r.extraId === x.id ) ) {
+						state.extras.push( { extraId: x.id, qty: Number( x.usual ) || 100 } );
 					}
-				} );
-				onBack( reopen );
-			} );
-			sum();
+					draw();
+				} )
+			);
+			draw();
 		},
 	} );
 }
@@ -1064,19 +1184,32 @@ export const setMealCat = ( v ) => {
 
 export function editMeal( id, cat ) {
 	const m = id ? item( id ) : { name: '', cat: cat || 'breakfast', img: 0, video: '', ingredients: [], notes: '', makes: 1, eat: 1 };
+	// A one-off ingredient with its own values (and every ingredient saved before 1.13.0).
 	const ingRow = ( g = {} ) =>
-		`<div class="mz-ing"><input class="nw-input" data-g="name" placeholder="${ esc( __( 'Ingredient', 'mizan' ) ) }" value="${ esc( g.name || '' ) }"><input class="nw-input" data-g="amount" placeholder="100 g" value="${ esc( g.amount || '' ) }">${ [ 'kcal', 'protein', 'carbs', 'fat', 'fiber' ]
+		`<div class="mz-ing"><input class="nw-input" data-g="name" placeholder="${ esc( __( 'Ingredient', 'mizan' ) ) }" value="${ esc( g.name || '' ) }"><input class="nw-input" data-g="amount" placeholder="100 g" value="${ esc( g.amount || '' ) }">${ MACROS
 			.map( ( k ) => `<label class="mz-ingn"><span>${ esc( { kcal: 'kcal', protein: __( 'Protein', 'mizan' ), carbs: __( 'Carbs', 'mizan' ), fat: __( 'Fat', 'mizan' ), fiber: __( 'Fiber', 'mizan' ) }[ k ] ) }</span><input class="nw-input" data-g="${ k }" type="number" step="any" min="0" inputmode="decimal" placeholder="0" value="${ g[ k ] || g[ k ] === 0 ? g[ k ] : '' }" aria-label="${ esc( k ) }"></label>` )
 			.join( '' ) }<button class="nw-iconbtn" type="button" data-ing-del aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 15 ) }</button></div>`;
-	const extra = `<div class="nw-field"><label>${ esc( __( 'Ingredients (the whole recipe)', 'mizan' ) ) }</label><div class="mz-ing mz-ing-h"><span>${ esc( __( 'Ingredient', 'mizan' ) ) }</span><span>${ esc( __( 'Amount', 'mizan' ) ) }</span><span>kcal</span><span>P</span><span>C</span><span>F</span><span>Fib</span><span></span></div><div data-ings>${ ( m.ingredients && m.ingredients.length ? m.ingredients : [ {} ] ).map( ingRow ).join( '' ) }</div><button class="nw-btn nw-sm nw-ghost" type="button" data-ing-add>${ ic( 'plus', 14 ) }${ esc( __( 'Add ingredient', 'mizan' ) ) }</button><p class="mz-hint" data-ing-total></p></div>`;
+	// An ingredient from Foods: the food's row, its weight, and what that weight gives.
+	const foodIng = ( x, grams ) =>
+		foodRow( x, `<label class="mz-qbox"><input type="number" min="0" step="any" inputmode="decimal" data-fg value="${ trimQ( grams ) }" aria-label="${ esc( sprintf( __( '%1$s, in %2$s', 'mizan' ), x.name, xUnit( x ) ) ) }"><span>${ xUnit( x ) }</span></label><span class="mz-fk" data-fk></span><button class="nw-iconbtn" type="button" data-ing-del aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 15 ) }</button>`, ` data-food="${ x.id }"` );
+	const ingHtml = ( g ) => {
+		const x = Number( g.foodId ) && item( Number( g.foodId ) );
+		return x && byWeight( x ) ? foodIng( x, g.grams ) : ingRow( g );
+	};
+	const extra = `<div class="nw-field"><label>${ esc( __( 'Ingredients (the whole recipe)', 'mizan' ) ) }</label><div data-ings class="mz-ings">${ ( m.ingredients || [] ).map( ingHtml ).join( '' ) }</div><div class="mz-ingacts"><button class="nw-btn nw-sm" type="button" data-food-add>${ ic( 'plus', 14 ) }${ esc( __( 'Add from my foods', 'mizan' ) ) }</button><button class="nw-btn nw-sm nw-ghost" type="button" data-ing-add>${ esc( __( 'One-off ingredient', 'mizan' ) ) }</button></div><div data-fpicker></div><p class="mz-hint" data-ing-total></p></div>`;
 	const readIngs = ( form ) =>
-		[ ...form.querySelectorAll( '[data-ings] .mz-ing' ) ]
+		[ ...form.querySelectorAll( '[data-ings] > *' ) ]
 			.map( ( row ) => {
+				if ( row.dataset.food ) {
+					const x = item( Number( row.dataset.food ) );
+					const grams = Number( row.querySelector( '[data-fg]' ).value ) || 0;
+					return x && grams > 0 ? fromFood( x, grams ) : null;
+				}
 				const g = {};
 				row.querySelectorAll( '[data-g]' ).forEach( ( el ) => ( g[ el.dataset.g ] = [ 'name', 'amount' ].includes( el.dataset.g ) ? el.value.trim() : Number( el.value ) || 0 ) );
-				return g;
+				return g.name ? g : null;
 			} )
-			.filter( ( g ) => g.name );
+			.filter( Boolean );
 	openForm( {
 		title: id ? __( 'Edit meal', 'mizan' ) : __( 'New meal', 'mizan' ),
 		fields: [
@@ -1095,6 +1228,10 @@ export function editMeal( id, cat ) {
 		wire: ( form ) => {
 			const box = form.querySelector( '[data-ings]' );
 			const sum = () => {
+				box.querySelectorAll( '[data-food]' ).forEach( ( row ) => {
+					const x = item( Number( row.dataset.food ) );
+					row.querySelector( '[data-fk]' ).textContent = `${ r0( ( Number( x.kcal ) || 0 ) * xFactor( x, row.querySelector( '[data-fg]' ).value ) ) } kcal`;
+				} );
 				const p = { ingredients: readIngs( form ), makes: form.querySelector( '[name="makes"]' ).value, eat: form.querySelector( '[name="eat"]' ).value };
 				const w = recipeTotals( p );
 				const t = totals( p );
@@ -1104,6 +1241,15 @@ export function editMeal( id, cat ) {
 					? `<b>${ esc( sprintf( __( 'You eat %1$s of %2$s', 'mizan' ), String( Number( p.eat ) || 1 ), String( Math.max( 1, Number( p.makes ) || 1 ) ) ) ) }:</b> ${ esc( line( t ) ) }<br>${ esc( __( 'Whole recipe', 'mizan' ) ) }: ${ esc( line( w ) ) }`
 					: `${ esc( __( 'Total', 'mizan' ) ) }: ${ esc( line( t ) ) }`;
 			};
+			form.querySelector( '[data-food-add]' ).addEventListener( 'click', () =>
+				foodPicker( form.querySelector( '[data-fpicker]' ), ( x ) => {
+					box.insertAdjacentHTML( 'beforeend', foodIng( x, Number( x.usual ) || 100 ) );
+					const inp = box.lastElementChild.querySelector( '[data-fg]' );
+					inp.focus();
+					inp.select();
+					sum();
+				} )
+			);
 			form.querySelector( '[data-ing-add]' ).addEventListener( 'click', () => {
 				box.insertAdjacentHTML( 'beforeend', ingRow() );
 				box.lastElementChild.querySelector( 'input' ).focus();
@@ -1111,7 +1257,7 @@ export function editMeal( id, cat ) {
 			box.addEventListener( 'click', ( e ) => {
 				const b = e.target.closest( '[data-ing-del]' );
 				if ( b ) {
-					b.closest( '.mz-ing' ).remove();
+					b.closest( '[data-food], .mz-ing' ).remove();
 					sum();
 				}
 			} );

@@ -77,8 +77,13 @@ final class ItemTypes {
 		// (or ml). Nutrition is per `per` units, 100 as on a label; `usual` is
 		// the amount put on when ticked. An extra with no `per` (1.12.0) counts
 		// servings of `amount` instead.
+		// Since 1.13.0 these are the Foods list (owner, 2026-12-29): one list
+		// for recipe ingredients and day extras. The type stays `extra`: it is
+		// the stored identifier.
 		'extra'    => array(
 			'name'    => 'line',
+			'brand'   => 'line',
+			'img'     => 'media',
 			'unit'    => 'enum:g|ml',
 			'per'     => 'num',
 			'usual'   => 'num',
@@ -258,6 +263,11 @@ final class ItemTypes {
 					$value,
 					40,
 					array(
+						// From the Foods list (1.13.0): foodId and grams; the
+						// values below are kept as a copy, rewritten when the food
+						// changes, so every total keeps reading them.
+						'foodId'  => 'int',
+						'grams'   => 'num',
 						'name'    => 'line',
 						'amount'  => 'line',
 						'kcal'    => 'num',

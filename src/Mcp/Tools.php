@@ -173,7 +173,7 @@ final class Tools {
 			array(
 				'name'        => 'list_meals',
 				'title'       => 'List meals',
-				'description' => 'Meals in the library (id, name, category, calories and protein of what is eaten), and the extras (toppings and drinks such as peanut butter, banana, coffee with milk; nutrition per 100 g or ml), to avoid duplicates or to plan the week.',
+				'description' => 'Meals in the library (id, name, category, calories and protein of what is eaten), and his Foods list (ingredients, toppings and drinks; nutrition per 100 g or ml), to avoid duplicates or to plan the week.',
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
@@ -215,7 +215,13 @@ final class Tools {
 							'maxItems' => 40,
 							'items'    => array(
 								'type'       => 'object',
-								'properties' => array(
+								'description' => 'Either a food from his Foods list (food_id + grams; the nutrition is worked out from it), or a one-off ingredient with its own name, amount and values. Prefer the Foods list: add a missing food with add_extra first.',
+								'properties'  => array(
+									'food_id' => array( 'type' => 'integer' ),
+									'grams'   => array(
+										'type'        => 'number',
+										'description' => 'Grams (ml for drinks) of that food in the whole recipe.',
+									),
 									'name'    => array( 'type' => 'string' ),
 									'amount'  => array(
 										'type'        => 'string',
@@ -227,7 +233,6 @@ final class Tools {
 									'fat'     => array( 'type' => 'number' ),
 									'fiber'   => array( 'type' => 'number' ),
 								),
-								'required'   => array( 'name', 'kcal', 'protein', 'carbs', 'fat' ),
 							),
 						),
 						'makes'       => array(
@@ -247,8 +252,8 @@ final class Tools {
 			),
 			array(
 				'name'        => 'add_extra',
-				'title'       => 'Add an extra',
-				'description' => 'Add an extra to the library: a topping or drink he adds to a meal on some days (peanut butter, banana, berries, coffee with milk). It is weighed in grams (ml for drinks), and its nutrition is per 100 g or 100 ml, as on the label. usual = the amount he usually puts on. Check list_meals first so you do not add it twice. Never invent one: add only what he gave you.',
+				'title'       => 'Add a food',
+				'description' => 'Add a food to his Foods list: an ingredient, topping or drink (oats, eggs, peanut butter, banana, coffee with milk). Recipes take their ingredients from this list, and planned meals their extras. Weighed in grams (ml for drinks); nutrition per 100 g or 100 ml, as on the label. usual = the amount he usually uses (one egg = 50). Check list_meals first so you do not add it twice. Never invent one: add only what he gave you.',
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
@@ -257,6 +262,7 @@ final class Tools {
 							'minLength' => 1,
 							'maxLength' => 120,
 						),
+						'brand'   => array( 'type' => 'string' ),
 						'unit'    => array(
 							'type'    => 'string',
 							'enum'    => array( 'g', 'ml' ),
@@ -638,6 +644,7 @@ final class Tools {
 		return array(
 			'id'      => (int) $x['id'],
 			'name'    => (string) ( $x['name'] ?? '' ),
+			'brand'   => (string) ( $x['brand'] ?? '' ),
 			'unit'    => (string) ( $x['unit'] ?? 'g' ),
 			'per'     => (float) ( $x['per'] ?? 0 ),
 			'usual'   => (float) ( $x['usual'] ?? 0 ),
@@ -658,7 +665,7 @@ final class Tools {
 		return array(
 			'total'  => count( $meals ),
 			'meals'  => array_map( array( self::class, 'meal' ), $meals ),
-			'extras' => array_map( array( self::class, 'extra' ), self::items( 'extra' ) ),
+			'foods'  => array_map( array( self::class, 'extra' ), self::items( 'extra' ) ),
 		);
 	}
 
@@ -680,6 +687,24 @@ final class Tools {
 		}
 		if ( ! $ings ) {
 			throw new InvalidArgumentException( 'Give at least one ingredient.' );
+		}
+		$foods = array();
+		foreach ( self::items( 'extra' ) as $x ) {
+			$foods[ (int) $x['id'] ] = $x;
+		}
+		foreach ( $ings as $i => $g ) {
+			$fid = (int) ( $g['food_id'] ?? $g['foodId'] ?? 0 );
+			if ( ! $fid ) {
+				continue;
+			}
+			if ( ! isset( $foods[ $fid ] ) || (float) ( $foods[ $fid ]['per'] ?? 0 ) <= 0 ) {
+				throw new InvalidArgumentException( 'No food with id ' . $fid . ' in his Foods list. Use list_meals, or add_extra.' );
+			}
+			$grams = (float) ( $g['grams'] ?? 0 );
+			if ( $grams <= 0 ) {
+				throw new InvalidArgumentException( 'Give the grams of ' . (string) $foods[ $fid ]['name'] . '.' );
+			}
+			$ings[ $i ] = self::from_food( $foods[ $fid ], $grams );
 		}
 		$video = (string) ( $args['video'] ?? '' );
 		$data  = ItemTypes::clean(
@@ -707,6 +732,27 @@ final class Tools {
 			throw new InvalidArgumentException( 'The meal was not saved. Try again.' );
 		}
 		return self::meal( $repo->present( (array) $repo->find( $id ) ) );
+	}
+
+	/**
+	 * An ingredient row from a food of the Foods list and its weight.
+	 *
+	 * @param array<string, mixed> $food  Food (extra) item.
+	 * @param float                $grams Grams (or ml).
+	 * @return array<string, mixed>
+	 */
+	private static function from_food( array $food, float $grams ): array {
+		$f   = $grams / max( 1.0, (float) ( $food['per'] ?? 100 ) );
+		$row = array(
+			'foodId' => (int) $food['id'],
+			'grams'  => $grams,
+			'name'   => (string) ( $food['name'] ?? '' ),
+			'amount' => rtrim( rtrim( number_format( $grams, 1, '.', '' ), '0' ), '.' ) . ' ' . ( 'ml' === ( $food['unit'] ?? 'g' ) ? 'ml' : 'g' ),
+		);
+		foreach ( array( 'kcal', 'protein', 'carbs', 'fat', 'fiber' ) as $k ) {
+			$row[ $k ] = round( (float) ( $food[ $k ] ?? 0 ) * $f, 1 );
+		}
+		return $row;
 	}
 
 	/**
