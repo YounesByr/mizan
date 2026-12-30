@@ -28,6 +28,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Tools {
 
+	/** Food categories (the Foods filter). */
+	private const FOOD_CATS = array( 'fruit', 'vegetable', 'grain', 'protein', 'dairy', 'nuts', 'fat', 'sweet', 'drink', 'spice', 'other' );
+
 	/**
 	 * Every item, presented; read once per request and dropped after each write.
 	 *
@@ -263,6 +266,10 @@ final class Tools {
 							'maxLength' => 120,
 						),
 						'brand'   => array( 'type' => 'string' ),
+						'cat'     => array(
+							'type' => 'string',
+							'enum' => self::FOOD_CATS,
+						),
 						'unit'    => array(
 							'type'    => 'string',
 							'enum'    => array( 'g', 'ml' ),
@@ -282,6 +289,39 @@ final class Tools {
 						'fiber'   => array( 'type' => 'number' ),
 					),
 					'required'   => array( 'name', 'kcal', 'protein', 'carbs', 'fat' ),
+				),
+				'annotations' => $write,
+			),
+			array(
+				'name'        => 'update_food',
+				'title'       => 'Update a food',
+				'description' => 'Change a food of his Foods list: fill in or correct its nutrition per 100 g (or 100 ml), its category, unit, usual amount, brand or name. Only the fields given change. Meals that use the food are worked out again. Use values he gave you, from the label, or standard reference values for a plain food (say which).',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'food_id' => array( 'type' => 'integer' ),
+						'name'    => array(
+							'type'      => 'string',
+							'minLength' => 1,
+							'maxLength' => 120,
+						),
+						'brand'   => array( 'type' => 'string' ),
+						'cat'     => array(
+							'type' => 'string',
+							'enum' => self::FOOD_CATS,
+						),
+						'unit'    => array(
+							'type' => 'string',
+							'enum' => array( 'g', 'ml' ),
+						),
+						'usual'   => array( 'type' => 'number' ),
+						'kcal'    => array( 'type' => 'number' ),
+						'protein' => array( 'type' => 'number' ),
+						'carbs'   => array( 'type' => 'number' ),
+						'fat'     => array( 'type' => 'number' ),
+						'fiber'   => array( 'type' => 'number' ),
+					),
+					'required'   => array( 'food_id' ),
 				),
 				'annotations' => $write,
 			),
@@ -351,7 +391,7 @@ final class Tools {
 	 * @param string $name Tool name.
 	 */
 	public static function exists( string $name ): bool {
-		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'add_meal', 'add_extra', 'plan_meal' ), true );
+		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'add_meal', 'add_extra', 'update_food', 'plan_meal' ), true );
 	}
 
 	/**
@@ -380,6 +420,8 @@ final class Tools {
 				return array( 'meal' => self::add_meal( $args ) );
 			case 'add_extra':
 				return array( 'extra' => self::add_extra( $args ) );
+			case 'update_food':
+				return array( 'food' => self::update_food( $args ) );
 			case 'plan_meal':
 				return self::plan_meal( $args );
 			default:
@@ -645,11 +687,15 @@ final class Tools {
 			'id'      => (int) $x['id'],
 			'name'    => (string) ( $x['name'] ?? '' ),
 			'brand'   => (string) ( $x['brand'] ?? '' ),
+			'cat'     => (string) ( $x['cat'] ?? '' ),
 			'unit'    => (string) ( $x['unit'] ?? 'g' ),
 			'per'     => (float) ( $x['per'] ?? 0 ),
 			'usual'   => (float) ( $x['usual'] ?? 0 ),
-			'kcal'    => (int) round( (float) ( $x['kcal'] ?? 0 ) ),
+			'kcal'    => round( (float) ( $x['kcal'] ?? 0 ), 1 ),
 			'protein' => round( (float) ( $x['protein'] ?? 0 ), 1 ),
+			'carbs'   => round( (float) ( $x['carbs'] ?? 0 ), 1 ),
+			'fat'     => round( (float) ( $x['fat'] ?? 0 ), 1 ),
+			'fiber'   => round( (float) ( $x['fiber'] ?? 0 ), 1 ),
 		);
 	}
 
@@ -753,6 +799,48 @@ final class Tools {
 			$row[ $k ] = round( (float) ( $food[ $k ] ?? 0 ) * $f, 1 );
 		}
 		return $row;
+	}
+
+	/**
+	 * Tool: update_food.
+	 *
+	 * @param array<string, mixed> $args Arguments.
+	 * @return array<string, mixed>
+	 * @throws InvalidArgumentException On bad arguments.
+	 */
+	private static function update_food( array $args ): array {
+		$id   = (int) ( $args['food_id'] ?? 0 );
+		$repo = new ItemRepository();
+		$row  = $id ? $repo->find( $id ) : null;
+		if ( ! $row || 'extra' !== ( $row['type'] ?? '' ) ) {
+			throw new InvalidArgumentException( 'No food with id ' . $id . '. Use list_meals.' );
+		}
+		$keys  = array( 'name', 'brand', 'cat', 'unit', 'usual', 'kcal', 'protein', 'carbs', 'fat', 'fiber' );
+		$given = array_intersect_key( $args, array_flip( $keys ) );
+		if ( isset( $given['name'] ) && '' === trim( (string) $given['name'] ) ) {
+			throw new InvalidArgumentException( 'A food needs a name.' );
+		}
+		$data = array_merge( $repo->data( $row ), ItemTypes::clean( 'extra', $given ), array( 'per' => 100 ) );
+		$repo->update( $id, array( 'data' => (string) wp_json_encode( $data ) ) );
+		self::$all = null;
+		$food = $repo->present( (array) $repo->find( $id ) );
+		// Meals keep a copy of each ingredient's values: write them again.
+		foreach ( self::items( 'meal' ) as $m ) {
+			$ings    = (array) ( $m['ingredients'] ?? array() );
+			$changed = false;
+			foreach ( $ings as $i => $g ) {
+				if ( (int) ( $g['foodId'] ?? 0 ) === $id ) {
+					$ings[ $i ] = self::from_food( $food, (float) ( $g['grams'] ?? 0 ) );
+					$changed    = true;
+				}
+			}
+			if ( $changed ) {
+				$mrow = $repo->find( (int) $m['id'] );
+				$repo->update( (int) $m['id'], array( 'data' => (string) wp_json_encode( array_merge( $repo->data( (array) $mrow ), array( 'ingredients' => ItemTypes::clean( 'meal', array( 'ingredients' => $ings ) )['ingredients'] ) ) ) ) );
+			}
+		}
+		self::$all = null;
+		return self::extra( $food );
 	}
 
 	/**

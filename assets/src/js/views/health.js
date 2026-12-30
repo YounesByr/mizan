@@ -13,7 +13,7 @@ import { openForm } from './form.js';
 import { openDialog, closeDialog, onBack } from './dialog.js';
 import { openLightbox } from './lightbox.js';
 
-export const ui = { tab: 'workout', wk: 'session', exIdx: 0, progDay: 0, rirFor: null, range: 30, meal: 'day', mealCat: 'all' };
+export const ui = { tab: 'workout', wk: 'session', exIdx: 0, progDay: 0, rirFor: null, range: 30, meal: 'day', mealCat: 'all', foodCat: 'all', foodQ: '' };
 
 const RIRC = [ 'red', 'red', 'amber', 'amber', 'emerald', 'emerald', 'blue' ];
 export const rirBadge = ( v ) => ( v === null || v === undefined || v === '' ? '<span class="mz-rir mz-rir-x">–</span>' : `<span class="mz-rir" style="--nw-c:var(--nw-c-${ RIRC[ Math.min( Number( v ), 6 ) ] })">${ Number( v ) >= 6 ? '6+' : Number( v ) }</span>` );
@@ -922,6 +922,43 @@ function vLibrary() {
  * `extra`). Rows look like a food-tracker list: photo, name, brand, then
  * calories for the usual amount, and a + button where it adds.
  */
+/** Food categories, for the Foods filter (owner, 2026-12-30). */
+export const FOOD_CATS = () => [
+	[ 'fruit', __( 'Fruits', 'mizan' ) ],
+	[ 'vegetable', __( 'Vegetables', 'mizan' ) ],
+	[ 'grain', __( 'Grains & bread', 'mizan' ) ],
+	[ 'protein', __( 'Eggs, meat & fish', 'mizan' ) ],
+	[ 'dairy', __( 'Dairy', 'mizan' ) ],
+	[ 'nuts', __( 'Nuts & seeds', 'mizan' ) ],
+	[ 'fat', __( 'Oils & butter', 'mizan' ) ],
+	[ 'sweet', __( 'Sweet & spreads', 'mizan' ) ],
+	[ 'drink', __( 'Drinks', 'mizan' ) ],
+	[ 'spice', __( 'Spices & baking', 'mizan' ) ],
+	[ 'other', __( 'Other', 'mizan' ) ],
+];
+const foodCat = ( x ) => ( FOOD_CATS().some( ( c ) => c[ 0 ] === x.cat ) ? x.cat : 'other' );
+const foodHay = ( x ) => `${ x.name } ${ x.brand || '' }`.toLowerCase();
+export const setFoodCat = ( v ) => {
+	ui.foodCat = v;
+};
+// Search filters the rows in place, so the field keeps its focus while typing.
+document.addEventListener( 'input', ( e ) => {
+	if ( ! e.target.matches || ! e.target.matches( '#mz-fsearch' ) ) {
+		return;
+	}
+	ui.foodQ = e.target.value;
+	const w = ui.foodQ.trim().toLowerCase();
+	let n = 0;
+	document.querySelectorAll( '.mz-flist [data-hay]' ).forEach( ( b ) => {
+		const on = ! w || b.dataset.hay.includes( w );
+		b.hidden = ! on;
+		n += on ? 1 : 0;
+	} );
+	const none = document.getElementById( 'mz-fnone' );
+	if ( none ) {
+		none.hidden = n > 0;
+	}
+} );
 const foods = () =>
 	extras()
 		.filter( byWeight )
@@ -939,12 +976,24 @@ const foodRow = ( x, end = '', attrs = '' ) =>
 	`<div class="mz-frow"${ attrs }>${ foodThumb( x ) }<span class="mz-fmain"><b>${ esc( x.name ) }</b>${ x.brand ? `<small class="mz-fbrand">${ esc( x.brand ) }</small>` : '' }<small class="mz-finfo"><i class="${ kDot( x ) }"></i>${ esc( foodInfo( x ) ) }</small></span>${ end }</div>`;
 
 function vFoods() {
-	const list = foods();
+	const all = foods();
 	const old = extras().filter( ( x ) => ! byWeight( x ) );
+	const n = ( k ) => ( k === 'all' ? all.length : all.filter( ( x ) => foodCat( x ) === k ).length );
+	const cats = [ [ 'all', __( 'All', 'mizan' ) ] ].concat( FOOD_CATS().filter( ( c ) => n( c[ 0 ] ) ) );
+	if ( ui.foodCat !== 'all' && ! n( ui.foodCat ) ) {
+		ui.foodCat = 'all';
+	}
+	const w = ui.foodQ.trim().toLowerCase();
+	const list = all.filter( ( x ) => ui.foodCat === 'all' || foodCat( x ) === ui.foodCat );
+	const row = ( x ) => `<button type="button" class="mz-fbtn" data-act="m-xedit" data-id="${ x.id }" data-hay="${ esc( foodHay( x ) ) }"${ w && ! foodHay( x ).includes( w ) ? ' hidden' : '' }>${ foodRow( x, `<span class="mz-fend">${ ic( 'pencil-simple', 16 ) }</span>` ) }</button>`;
+	const empty = ! list.some( ( x ) => ! w || foodHay( x ).includes( w ) );
 	return (
-		`<div class="nw-view-head" style="margin:40px 0 14px"><div><h2 class="mz-h2">${ esc( __( 'Foods', 'mizan' ) ) }<span class="mz-cn">${ list.length }</span></h2><p>${ esc( __( 'Each food once, with its nutrition per 100 g from the label. Meals take their ingredients from here, and planned meals their extras.', 'mizan' ) ) }</p></div><div class="nw-acts">${ btn( 'm-xnew', __( 'Add food', 'mizan' ), 'plus' ) }</div></div>` +
-		( list.length
-			? `<div class="mz-flist">${ list.map( ( x ) => `<button type="button" class="mz-fbtn" data-act="m-xedit" data-id="${ x.id }">${ foodRow( x, `<span class="mz-fend">${ ic( 'pencil-simple', 16 ) }</span>` ) }</button>` ).join( '' ) }</div>`
+		`<div class="nw-view-head" style="margin:40px 0 14px"><div><h2 class="mz-h2">${ esc( __( 'Foods', 'mizan' ) ) }<span class="mz-cn">${ all.length }</span></h2><p>${ esc( __( 'Each food once, with its nutrition per 100 g from the label. Meals take their ingredients from here, and planned meals their extras.', 'mizan' ) ) }</p></div><div class="nw-acts">${ btn( 'm-xnew', __( 'Add food', 'mizan' ), 'plus' ) }</div></div>` +
+		( all.length
+			? `<div class="mz-ftools"><label class="nw-qs-field mz-fsearch">${ ic( 'magnifying-glass' ) }<input type="search" id="mz-fsearch" placeholder="${ esc( __( 'Search foods', 'mizan' ) ) }" value="${ esc( ui.foodQ ) }" aria-label="${ esc( __( 'Search foods', 'mizan' ) ) }"></label><div class="mz-fchips" data-keepx="foodcat">${ cats
+				.map( ( [ k, l ] ) => `<button type="button" class="mz-fchip${ ui.foodCat === k ? ' nw-on' : '' }" aria-pressed="${ ui.foodCat === k }" data-act="m-fcat" data-v="${ k }">${ esc( l ) }<span>${ n( k ) }</span></button>` )
+				.join( '' ) }</div></div>` +
+			  `<div class="mz-flist">${ list.map( row ).join( '' ) }</div><p class="mz-hint" id="mz-fnone"${ empty ? '' : ' hidden' }>${ esc( __( 'No food matches.', 'mizan' ) ) }</p>`
 			: `<p class="mz-hint">${ esc( __( 'No foods yet. Add the ones you cook with: oats, eggs, milk, peanut butter…', 'mizan' ) ) }</p>` ) +
 		( old.length ? `<p class="mz-hint" style="margin-top:12px">${ esc( sprintf( __( 'Saved per serving before 1.12.1: %s. Open one and enter its values per 100 g to use it as a food.', 'mizan' ), old.map( ( x ) => x.name ).join( ', ' ) ) ) }</p><div class="mz-flist">${ old.map( ( x ) => `<button type="button" class="mz-fbtn" data-act="m-xedit" data-id="${ x.id }">${ foodRow( x, `<span class="mz-fend">${ ic( 'pencil-simple', 16 ) }</span>` ) }</button>` ).join( '' ) }</div>` : '' )
 	);
@@ -977,7 +1026,7 @@ const FOOD_FIELDS = () => [
 
 /** A food of the Foods list. `then( id )` runs once saved, before the dialog moves on. */
 export function editExtra( id, then ) {
-	const x = id ? item( id ) : { name: '', unit: 'g', usual: '', brand: '', img: 0 };
+	const x = id ? item( id ) : { name: '', unit: 'g', usual: '', brand: '', img: 0, cat: ui.foodCat !== 'all' ? ui.foodCat : 'other' };
 	// A 1.12.0 extra (per serving) is shown as it is; saving it here turns it to per 100 g.
 	const old = id && ! byWeight( x );
 	openForm( {
@@ -985,13 +1034,14 @@ export function editExtra( id, then ) {
 		fields: [
 			{ name: 'name', label: __( 'Name', 'mizan' ), required: true, big: true, autofocus: true, placeholder: __( 'e.g. Peanut butter', 'mizan' ) },
 			{ name: 'img', label: __( 'Photo', 'mizan' ), type: 'image', url: x.imgUrl },
-			{ name: 'brand', label: __( 'Brand (optional)', 'mizan' ), placeholder: __( 'e.g. Jaouda', 'mizan' ) },
+			{ name: 'brand', label: __( 'Brand (optional)', 'mizan' ), half: true, placeholder: __( 'e.g. Jaouda', 'mizan' ) },
+			{ name: 'cat', label: __( 'Category', 'mizan' ), type: 'select', half: true, options: FOOD_CATS() },
 			{ name: 'unit', label: __( 'Weighed in', 'mizan' ), type: 'select', half: true, options: [ [ 'g', __( 'Grams (g)', 'mizan' ) ], [ 'ml', __( 'Millilitres (ml)', 'mizan' ) ] ] },
 			{ name: 'usual', label: __( 'Usual amount (one egg = 50)', 'mizan' ), type: 'number', half: true, placeholder: __( 'e.g. 15', 'mizan' ) },
 			{ type: 'html', html: `<div class="nw-label" style="margin:6px 0 10px">${ esc( __( 'Nutrition per 100 g or 100 ml (from the label)', 'mizan' ) ) }</div>${ old ? `<p class="mz-hint" style="margin:-4px 0 10px">${ esc( sprintf( __( 'These values were entered per serving (%s). Enter them per 100 g or 100 ml now.', 'mizan' ), x.amount || '1' ) ) }</p>` : '' }` },
 			...FOOD_FIELDS(),
 		],
-		values: Object.assign( {}, x, { unit: xUnit( x ), usual: x.usual || '' } ),
+		values: Object.assign( {}, x, { unit: xUnit( x ), usual: x.usual || '', cat: foodCat( x ) } ),
 		save: async ( v ) => {
 			const saved = await saveItem( 'extra', id, Object.assign( v, { per: 100 } ) );
 			if ( saved && id ) {
@@ -1058,14 +1108,14 @@ function foodPicker( box, pick ) {
 		const num = ( k, l ) => `<label class="mz-fnum"><span>${ esc( l ) }</span><input class="nw-input" type="number" step="any" min="0" inputmode="decimal" data-nf="${ k }" placeholder="0"></label>`;
 		f.innerHTML =
 			`<input class="nw-input" data-nf="name" placeholder="${ esc( __( 'Name, e.g. Oats', 'mizan' ) ) }" value="${ esc( q.value.trim() ) }">` +
-			`<div class="mz-fnums"><label class="mz-fnum"><span>${ esc( __( 'Unit', 'mizan' ) ) }</span><select class="nw-input" data-nf="unit"><option value="g">g</option><option value="ml">ml</option></select></label>${ num( 'usual', __( 'Usual', 'mizan' ) ) }</div>` +
+			`<div class="mz-fnums"><label class="mz-fnum" style="grid-column:span 2"><span>${ esc( __( 'Category', 'mizan' ) ) }</span><select class="nw-input" data-nf="cat">${ FOOD_CATS().map( ( [ k, l ] ) => `<option value="${ k }"${ k === 'other' ? ' selected' : '' }>${ esc( l ) }</option>` ).join( '' ) }</select></label><label class="mz-fnum"><span>${ esc( __( 'Unit', 'mizan' ) ) }</span><select class="nw-input" data-nf="unit"><option value="g">g</option><option value="ml">ml</option></select></label>${ num( 'usual', __( 'Usual', 'mizan' ) ) }</div>` +
 			`<div class="nw-label" style="margin:4px 0 0">${ esc( __( 'Per 100 g or 100 ml', 'mizan' ) ) }</div>` +
 			`<div class="mz-fnums">${ num( 'kcal', 'kcal' ) }${ num( 'protein', __( 'Protein', 'mizan' ) ) }${ num( 'carbs', __( 'Carbs', 'mizan' ) ) }${ num( 'fat', __( 'Fat', 'mizan' ) ) }${ num( 'fiber', __( 'Fiber', 'mizan' ) ) }</div>` +
 			`<button class="nw-btn nw-sm nw-primary" type="button" data-fsave>${ esc( __( 'Save food and add', 'mizan' ) ) }</button>`;
 		f.querySelector( '[data-nf="name"]' ).focus();
 		f.querySelector( '[data-fsave]' ).addEventListener( 'click', async () => {
 			const v = { per: 100 };
-			f.querySelectorAll( '[data-nf]' ).forEach( ( el ) => ( v[ el.dataset.nf ] = [ 'name', 'unit' ].includes( el.dataset.nf ) ? el.value.trim() : Number( el.value ) || 0 ) );
+			f.querySelectorAll( '[data-nf]' ).forEach( ( el ) => ( v[ el.dataset.nf ] = [ 'name', 'unit', 'cat' ].includes( el.dataset.nf ) ? el.value.trim() : Number( el.value ) || 0 ) );
 			if ( ! v.name ) {
 				f.querySelector( '[data-nf="name"]' ).focus();
 				return;

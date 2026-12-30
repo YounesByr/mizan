@@ -303,6 +303,7 @@ function onMore( act, el, id, v ) {
 		'm-xnew': () => H.editExtra( null ),
 		'm-xedit': () => H.editExtra( id ),
 		'm-cat': () => re( () => H.setMealCat( v ) ),
+		'm-fcat': () => re( () => H.setFoodCat( v ) ),
 		'm-copy': () => H.copyWeek(),
 		'm-clear': () => H.clearWeek(),
 		'gr-tick': () => H.tickGrocery( id ),

@@ -904,3 +904,13 @@ html, body { overflow-x: clip; }
 .mz-fnum .nw-input, .mz-fpnew > .nw-input { width: 100%; min-width: 0; }
 .mz-fptop .nw-qs-field input { min-width: 0; width: 100%; }
 .mz-h2 .mz-cn { margin-left: 8px; font-size: 14px; color: var(--nw-muted); font-weight: 600; }
+.mz-ftools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.mz-fsearch { flex: 0 1 280px; height: 40px; min-width: 0; }
+.mz-fsearch input { min-width: 0; width: 100%; }
+.mz-fchips { display: flex; gap: 6px; overflow-x: auto; flex: 1 1 320px; min-width: 0; scrollbar-width: none; }
+.mz-fchip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--nw-line); border-radius: 999px; background: var(--nw-surface); color: var(--nw-fg); font: 500 13.5px/1 var(--nw-font-head); cursor: pointer; }
+.mz-fchip span { color: var(--nw-muted); font-size: 12px; }
+.mz-fchip.nw-on { background: var(--nw-fg); border-color: var(--nw-fg); color: var(--nw-bg); }
+.mz-fchip.nw-on span { color: inherit; opacity: .7; }
+.mz-fbtn[hidden] { display: none; }
+@media (max-width: 560px) { .mz-fsearch { flex-basis: 100%; } }

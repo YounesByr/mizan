@@ -83,6 +83,7 @@ final class ItemTypes {
 		'extra'    => array(
 			'name'    => 'line',
 			'brand'   => 'line',
+			'cat'     => 'enum:fruit|vegetable|grain|protein|dairy|nuts|fat|sweet|drink|spice|other',
 			'img'     => 'media',
 			'unit'    => 'enum:g|ml',
 			'per'     => 'num',
