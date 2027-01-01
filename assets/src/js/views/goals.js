@@ -5,9 +5,9 @@
 import { ic } from '../lib/icons.js';
 import { __, sprintf } from '../lib/i18n.js';
 import { esc } from '../lib/format.js';
-import { items, item, AREAS, area, col, fmt, days, todayISO, goalTasks, goalProgress, goalNext } from './model.js';
+import { store, items, item, AREAS, area, col, fmt, days, todayISO, goalTasks, goalProgress, goalNext } from './model.js';
 import { saveItem, deleteItem, upload, write, keepTask, markDone, setStatus } from './actions.js';
-import { post } from '../lib/api.js';
+import { post, del } from '../lib/api.js';
 import { goalHabits, habitLine, editHabit } from './habits.js';
 import { toast } from '../lib/ui.js';
 import { openForm } from './form.js';
@@ -135,7 +135,7 @@ export function editGoal( id, areaKey ) {
 	const linked = id ? goalTasks( id ) : [];
 	// Tasks that lead to the goal (owner, 2027-01-01): tick one done and the bar moves.
 	const taskRow = ( t ) =>
-		`<div class="mz-gtask${ t.status === 'done' ? ' nw-done' : '' }" data-tid="${ t.id }"><button class="mz-gcheck" type="button" data-gtick aria-pressed="${ t.status === 'done' }" aria-label="${ esc( t.status === 'done' ? __( 'Mark not done', 'mizan' ) : __( 'Mark done', 'mizan' ) ) }">${ ic( t.status === 'done' ? 'check-circle' : 'circle', 20 ) }</button><span class="nw-grow">${ esc( t.title ) }</span><small>${ esc( { now: __( 'Now', 'mizan' ), next: __( 'Next', 'mizan' ), later: __( 'Later', 'mizan' ), inbox: __( 'Inbox', 'mizan' ), done: __( 'Done', 'mizan' ) }[ t.status ] || '' ) }</small></div>`;
+		`<div class="mz-gtask${ t.status === 'done' ? ' nw-done' : '' }" data-tid="${ t.id }"><button class="mz-gcheck" type="button" data-gtick aria-pressed="${ t.status === 'done' }" aria-label="${ esc( t.status === 'done' ? __( 'Mark not done', 'mizan' ) : __( 'Mark done', 'mizan' ) ) }">${ ic( t.status === 'done' ? 'check-circle' : 'circle', 20 ) }</button><span class="nw-grow">${ esc( t.title ) }</span><small>${ esc( { now: __( 'Now', 'mizan' ), next: __( 'Next', 'mizan' ), later: __( 'Later', 'mizan' ), inbox: __( 'Inbox', 'mizan' ), done: __( 'Done', 'mizan' ) }[ t.status ] || '' ) }</small><button class="nw-iconbtn mz-del" type="button" data-gdel aria-label="${ esc( sprintf( __( 'Delete %s', 'mizan' ), t.title ) ) }">${ ic( 'trash', 15 ) }</button></div>`;
 	const tasksHtml = id
 		? `<div class="nw-field"><label>${ esc( __( 'Tasks that lead to it', 'mizan' ) ) }</label><div class="mz-gtasks" data-gtasks>${ linked
 			.slice()
@@ -182,6 +182,23 @@ export function editGoal( id, areaKey ) {
 					: __( 'No tasks yet. Add the steps that get you there; each one done moves the bar.', 'mizan' );
 			};
 			box.addEventListener( 'click', async ( e ) => {
+				// Delete: two clicks, as everywhere in Mizan. The first arms the button.
+				const d = e.target.closest( '[data-gdel]' );
+				if ( d ) {
+					if ( ! d.classList.contains( 'nw-armed' ) ) {
+						d.classList.add( 'nw-armed' );
+						d.title = __( 'Click again to delete', 'mizan' );
+						setTimeout( () => d.isConnected && d.classList.remove( 'nw-armed' ), 3000 );
+						return;
+					}
+					const row = d.closest( '[data-tid]' );
+					const tid = Number( row.dataset.tid );
+					store().remove( 'tasks', tid );
+					row.remove();
+					prog();
+					write( () => del( 'tasks/' + tid ), __( 'Task deleted.', 'mizan' ) );
+					return;
+				}
 				const b = e.target.closest( '[data-gtick]' );
 				if ( ! b ) {
 					return;
