@@ -8,6 +8,7 @@ import { esc } from '../lib/format.js';
 import { items, item, AREAS, area, col, fmt, days, todayISO, goalTasks, goalProgress, goalNext } from './model.js';
 import { saveItem, deleteItem, upload, write, keepTask, markDone, setStatus } from './actions.js';
 import { post } from '../lib/api.js';
+import { goalHabits, habitLine, editHabit } from './habits.js';
 import { toast } from '../lib/ui.js';
 import { openForm } from './form.js';
 
@@ -35,8 +36,11 @@ export function viewGoals() {
 					.map( ( g ) => `<button class="mz-goal-row mz-rowbtn" type="button" data-act="g-edit" data-id="${ g.id }"><div class="mz-gt">${ esc( g.title ) }<span>${ esc( goalMeta( g ) ) }</span></div><div class="nw-pbar"><i style="width:${ goalProgress( g ) }%"></i></div></button>` )
 					.join( '' )
 				: `<p class="mz-tgt" style="margin:0">${ esc( __( 'No goal here yet.', 'mizan' ) ) }</p>`;
+			// Habits that serve these goals: whether you are walking, beside where you are.
+			const hab = mine.flatMap( ( g ) => goalHabits( g.id ) );
+			const habRows = hab.length ? `<div class="mz-ghabits">${ hab.map( ( h ) => `<button type="button" class="mz-ghabit" data-act="h-edit" data-id="${ h.id }">${ ic( 'repeat', 14 ) }<b>${ esc( h.title ) }</b><span>${ esc( habitLine( h ) ) }</span></button>` ).join( '' ) }</div>` : '';
 			const avg = mine.length ? Math.round( mine.reduce( ( s, g ) => s + goalProgress( g ), 0 ) / mine.length ) : 0;
-			return `<article class="nw-proj" style="--nw-c:${ col( a.color ) }"><header><span class="nw-dot"></span><h3>${ esc( a.label ) }</h3><button class="nw-iconbtn nw-sqbtn" type="button" data-act="g-new" data-v="${ a.key }" aria-label="${ esc( sprintf( __( 'Add a goal to %s', 'mizan' ), a.label ) ) }">${ ic( 'plus', 15 ) }</button></header><div class="mz-goals">${ rows }</div><div class="nw-stats"><span class="nw-badge${ mine.length ? ' nw-active' : ' nw-paused' }">${ esc(
+			return `<article class="nw-proj" style="--nw-c:${ col( a.color ) }"><header><span class="nw-dot"></span><h3>${ esc( a.label ) }</h3><button class="nw-iconbtn nw-sqbtn" type="button" data-act="g-new" data-v="${ a.key }" aria-label="${ esc( sprintf( __( 'Add a goal to %s', 'mizan' ), a.label ) ) }">${ ic( 'plus', 15 ) }</button></header><div class="mz-goals">${ rows }</div>${ habRows }<div class="nw-stats"><span class="nw-badge${ mine.length ? ' nw-active' : ' nw-paused' }">${ esc(
 				mine.length ? sprintf( /* translators: %d: percent. */ __( '%d%% overall', 'mizan' ), avg ) : __( 'Empty', 'mizan' )
 			) }</span></div>${ next ? `<div class="nw-next-up"><span>${ esc( __( 'Next up', 'mizan' ) ) }</span>${ next.id ? `<b class="mz-nextt" data-act="edit-task" data-id="${ next.id }">${ esc( next.title ) }</b>` : `<b>${ esc( next.title ) }</b>` }</div>` : '' }</article>`;
 		} )
@@ -136,6 +140,10 @@ export function editGoal( id, areaKey ) {
 			.map( taskRow )
 			.join( '' ) }</div><div class="mz-gadd"><input class="nw-input" data-gnew placeholder="${ esc( __( 'Add a task, then Enter', 'mizan' ) ) }" maxlength="200"><button class="nw-btn nw-sm" type="button" data-gaddbtn>${ ic( 'plus', 14 ) }${ esc( __( 'Add', 'mizan' ) ) }</button></div><p class="mz-hint" data-gprog></p></div>`
 		: `<p class="mz-hint">${ esc( __( 'Save the goal, then open it again to add the tasks that lead to it.', 'mizan' ) ) }</p>`;
+	const habs = id ? goalHabits( id ) : [];
+	const habitsHtml = id
+		? `<div class="nw-field"><label>${ esc( __( 'Habits that serve it', 'mizan' ) ) }</label>${ habs.length ? `<div class="mz-gtasks">${ habs.map( ( h ) => `<div class="mz-gtask">${ ic( 'repeat', 18 ) }<span class="nw-grow">${ esc( h.title ) }</span><small>${ esc( habitLine( h ) ) }</small></div>` ).join( '' ) }</div>` : '' }<button class="nw-btn nw-sm nw-ghost" type="button" data-ghabit>${ ic( 'plus', 14 ) }${ esc( __( 'Add a habit', 'mizan' ) ) }</button><p class="mz-hint">${ esc( __( 'Habits are ticked each day on Today. They do not move the bar: the bar is where you are, a habit is whether you keep walking.', 'mizan' ) ) }</p></div>`
+		: '';
 	const fields = [
 		{ name: 'title', label: __( 'Goal', 'mizan' ), required: true, big: true, autofocus: ! id, placeholder: __( 'What do you want?', 'mizan' ) },
 		{ name: 'area', label: __( 'Area', 'mizan' ), type: 'select', half: true, options: AREAS().map( ( a ) => [ a.key, a.label, ` data-color="${ a.color }"` ] ) },
@@ -151,10 +159,14 @@ export function editGoal( id, areaKey ) {
 		title: id ? __( 'Edit goal', 'mizan' ) : sprintf( __( 'New goal · %s', 'mizan' ), ( area( g.area ) || {} ).label || '' ),
 		fields,
 		values: g,
-		extra: tasksHtml,
+		extra: tasksHtml + habitsHtml,
 		save: ( v ) => saveItem( 'goal', id, 'progress' in v ? Object.assign( v, { progress: Math.max( 0, Math.min( 100, Math.round( v.progress ) || 0 ) ) } ) : v ),
 		remove: id ? () => deleteItem( id, __( 'Deleted.', 'mizan' ) ) : null,
 		wire: ( form ) => {
+			const hb = form.querySelector( '[data-ghabit]' );
+			if ( hb ) {
+				hb.addEventListener( 'click', () => editHabit( null, { goalId: id, area: g.area } ) );
+			}
 			const box = form.querySelector( '[data-gtasks]' );
 			if ( ! box ) {
 				return;

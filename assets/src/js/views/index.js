@@ -29,6 +29,7 @@ import * as H from './health.js';
 import * as M from './money.js';
 import * as G from './goals.js';
 import * as R from './review.js';
+import * as HB from './habits.js';
 
 const VIEWS = { today: viewToday, inbox: viewInbox, board: viewBoard, health: H.viewHealth, money: M.viewMoney, goals: G.viewGoals, decisions: G.viewDecisions, review: R.viewReview };
 
@@ -339,6 +340,9 @@ function onMore( act, el, id, v ) {
 		'w-new': () => M.editWish( null ),
 		'w-edit': () => M.editWish( id ),
 		// Goals and decisions
+		'h-new': () => HB.editHabit( null ),
+		'h-edit': () => HB.editHabit( id ),
+		'h-tick': () => HB.tickHabit( id, v ),
 		'g-new': () => G.editGoal( null, v ),
 		'g-edit': () => G.editGoal( id ),
 		'v-add': () => G.addVisions(),

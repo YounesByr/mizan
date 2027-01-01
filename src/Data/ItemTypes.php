@@ -153,6 +153,17 @@ final class ItemTypes {
 			'measure'  => 'line',
 			'next'     => 'line',
 		),
+		// Habits (owner, 2027-01-01): what comes back every day and never ends,
+		// such as half an hour of English. Ticked on Today; `dates` are the days
+		// done. `min` is the weekly minimum (a missed day is not a failure).
+		'habit'    => array(
+			'title'  => 'line',
+			'area'   => 'enum:work|learn|health|money|move|home|people',
+			'goalId' => 'int',
+			'min'    => 'int',
+			'dates'  => 'dates',
+			'paused' => 'bool',
+		),
 		// Vision board on Goals (owner, 2026-12-26): photos of what you work toward.
 		'vision'   => array(
 			'caption' => 'line',
@@ -232,6 +243,11 @@ final class ItemTypes {
 				return is_string( $value ) && preg_match( '/^\d{4}-(0[1-9]|1[0-2])$/', $value ) ? $value : '';
 			case 'url':
 				return is_string( $value ) ? esc_url_raw( $value, array( 'http', 'https' ) ) : '';
+			case 'dates':
+				// Unique valid days, oldest first, the last 800 kept.
+				$days = array_values( array_unique( array_filter( array_map( static fn( $d ) => is_string( $d ) && Db::is_date( $d ) ? $d : '', (array) $value ) ) ) );
+				sort( $days );
+				return array_slice( $days, -800 );
 			case 'lines':
 				return array_values( array_filter( array_map( array( self::class, 'line' ), array_slice( (array) $value, 0, 40 ) ), 'strlen' ) );
 			case 'sets':

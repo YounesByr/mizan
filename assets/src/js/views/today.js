@@ -9,6 +9,7 @@ import { __, _n, sprintf } from '../lib/i18n.js';
 import { esc, dayStart } from '../lib/format.js';
 import { inStatus, nowLimit, tasks, items, areaChip, goalChip, dueHTML, prio, checkBtn, AREAS, col, cpair } from './model.js';
 import { weekStats } from './review.js';
+import { habitsCard } from './habits.js';
 import { wishes, WISH_CATS, monthTotals, MAD, recurCard } from './money.js';
 import { weekSessions, dayTotals } from './health.js';
 import { gymGoal, setting, todayISO } from './model.js';
@@ -70,6 +71,7 @@ export function viewToday() {
 	const left =
 		`<section><div class="nw-label">${ esc( __( 'Your three', 'mizan' ) ) }<span class="nw-n nw-tnum">${ esc( sprintf( /* translators: 1: tasks in Now, 2: the limit (3). */ __( '%1$d of %2$d', 'mizan' ), mine.length, limit ) ) }</span></div>` +
 		`<ol class="nw-slots" data-zone="now">${ mine.map( slot ).join( '' ) }${ Array.from( { length: Math.max( 0, limit - mine.length ) }, () => slot( null ) ).join( '' ) }</ol>${ nextLine }</section>` +
+		habitsCard() +
 		inboxCard +
 		recurCard() +
 		wishTop;

@@ -142,6 +142,27 @@ final class Tools {
 				'annotations' => $read,
 			),
 			array(
+				'name'        => 'check_habit',
+				'title'       => 'Tick a habit',
+				'description' => 'Mark a habit done (or not done, with done: false) for today or one of the six days before. Habits are in get_today: each has doneToday, thisWeek against minPerWeek, and its streak. Only what he tells you he did.',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'habit_id' => array( 'type' => 'integer' ),
+						'date'     => array(
+							'type'        => 'string',
+							'description' => 'YYYY-MM-DD; today when left out.',
+						),
+						'done'     => array(
+							'type'    => 'boolean',
+							'default' => true,
+						),
+					),
+					'required'   => array( 'habit_id' ),
+				),
+				'annotations' => $write,
+			),
+			array(
 				'name'        => 'set_task_status',
 				'title'       => 'Move a task',
 				'description' => 'Move a task to another column: done marks it finished; now makes it one of your three (at most three).',
@@ -407,7 +428,7 @@ final class Tools {
 	 * @param string $name Tool name.
 	 */
 	public static function exists( string $name ): bool {
-		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'list_goals', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'add_meal', 'add_extra', 'update_food', 'plan_meal' ), true );
+		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'list_goals', 'check_habit', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'add_meal', 'add_extra', 'update_food', 'plan_meal' ), true );
 	}
 
 	/**
@@ -424,6 +445,8 @@ final class Tools {
 				return self::today();
 			case 'list_tasks':
 				return self::list_tasks( $args );
+			case 'check_habit':
+				return array( 'habit' => self::check_habit( $args ) );
 			case 'list_goals':
 				return self::list_goals( (string) ( $args['area'] ?? '' ) );
 			case 'add_task':
@@ -579,6 +602,10 @@ final class Tools {
 				'horizon'  => (string) ( $g['horizon'] ?? '' ),
 				'progress' => $mine ? (int) round( $done / count( $mine ) * 100 ) : (int) ( $g['progress'] ?? 0 ),
 				'next'     => $open ? (string) $open[0]['title'] : ( $mine ? '' : (string) ( $g['next'] ?? '' ) ),
+				'habits'   => array_map(
+					static fn( $h ) => self::habit( $h, wp_date( 'Y-m-d' ) ),
+					array_values( array_filter( self::habits(), static fn( $h ) => (int) ( $h['goalId'] ?? 0 ) === (int) $g['id'] ) )
+				),
 				'tasks'    => array_map(
 					static fn( $t ) => array(
 						'id'     => (int) $t['id'],
@@ -1186,7 +1213,76 @@ final class Tools {
 				'plannedToday' => (int) round( $kcal[ $today ] ?? 0 ),
 				'target'       => (int) Settings::all()['kcal'],
 			),
+			'habits'    => array_map( static fn( $h ) => self::habit( $h, $today ), self::habits() ),
 		);
+	}
+
+	/**
+	 * Habits that are not paused.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private static function habits(): array {
+		return array_values( array_filter( self::items( 'habit' ), static fn( $h ) => empty( $h['paused'] ) ) );
+	}
+
+	/**
+	 * A habit as tools show it: done today, this week against its minimum, streak.
+	 *
+	 * @param array<string, mixed> $h     Habit item.
+	 * @param string               $today Y-m-d.
+	 * @return array<string, mixed>
+	 */
+	private static function habit( array $h, string $today ): array {
+		$dates = array_flip( (array) ( $h['dates'] ?? array() ) );
+		$mon   = self::monday( $today );
+		$week  = 0;
+		for ( $i = 0; $i < 7; $i++ ) {
+			$week += isset( $dates[ self::plus( $mon, $i ) ] ) ? 1 : 0;
+		}
+		$day    = isset( $dates[ $today ] ) ? $today : self::plus( $today, -1 );
+		$streak = 0;
+		while ( isset( $dates[ $day ] ) ) {
+			++$streak;
+			$day = self::plus( $day, -1 );
+		}
+		return array(
+			'id'         => (int) $h['id'],
+			'title'      => (string) ( $h['title'] ?? '' ),
+			'goalId'     => (int) ( $h['goalId'] ?? 0 ),
+			'doneToday'  => isset( $dates[ $today ] ),
+			'thisWeek'   => $week,
+			'minPerWeek' => max( 1, min( 7, (int) ( $h['min'] ?? 7 ) ?: 7 ) ),
+			'streak'     => $streak,
+		);
+	}
+
+	/**
+	 * Tool: check_habit.
+	 *
+	 * @param array<string, mixed> $args Arguments.
+	 * @return array<string, mixed>
+	 * @throws InvalidArgumentException On bad arguments.
+	 */
+	private static function check_habit( array $args ): array {
+		$id    = (int) ( $args['habit_id'] ?? 0 );
+		$today = wp_date( 'Y-m-d' );
+		$date  = (string) ( $args['date'] ?? $today );
+		$repo  = new ItemRepository();
+		$row   = $id ? $repo->find( $id ) : null;
+		if ( ! $row || 'habit' !== ( $row['type'] ?? '' ) ) {
+			throw new InvalidArgumentException( 'No habit with id ' . $id . '. Use get_today.' );
+		}
+		if ( ! Db::is_date( $date ) || $date > $today || $date < self::plus( $today, -6 ) ) {
+			throw new InvalidArgumentException( 'date must be today or one of the six days before, YYYY-MM-DD.' );
+		}
+		$data  = ItemRepository::data( $row );
+		$dates = (array) ( $data['dates'] ?? array() );
+		$dates = false === ( $args['done'] ?? true ) ? array_values( array_diff( $dates, array( $date ) ) ) : array_merge( $dates, array( $date ) );
+		$data  = array_merge( $data, ItemTypes::clean( 'habit', array( 'dates' => $dates ) ) );
+		$repo->update( $id, array( 'data' => (string) wp_json_encode( $data ) ) );
+		self::$all = null;
+		return self::habit( $repo->present( (array) $repo->find( $id ) ), $today );
 	}
 
 	/**
