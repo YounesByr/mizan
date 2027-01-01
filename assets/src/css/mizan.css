@@ -971,3 +971,8 @@ html, body { overflow-x: clip; }
 .mz-sub.nw-done .mz-subt { color: var(--nw-muted); text-decoration: line-through; }
 .mz-subb { display: inline-flex; align-items: center; gap: 4px; color: var(--nw-muted); font: 600 12px/1 var(--nw-font-head); font-variant-numeric: tabular-nums; }
 .mz-subb.mz-suball { color: var(--nw-accent); }
+
+/* Goal cards keep their own height (owner, 2027-01-01): no stretching to the row. */
+.mz-goalcards { align-items: start; }
+.mz-goalcards .nw-proj { min-height: 0; }
+.mz-goalcards .nw-proj .mz-goals { flex: none; align-content: start; }

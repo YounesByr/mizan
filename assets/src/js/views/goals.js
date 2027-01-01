@@ -45,7 +45,7 @@ export function viewGoals() {
 			) }</span></div>${ next ? `<div class="nw-next-up"><span>${ esc( __( 'Next up', 'mizan' ) ) }</span>${ next.id ? `<b class="mz-nextt" data-act="edit-task" data-id="${ next.id }">${ esc( next.title ) }</b>` : `<b>${ esc( next.title ) }</b>` }</div>` : '' }</article>`;
 		} )
 		.join( '' );
-	return visionBoard( goals ) + `<div class="nw-projects" style="margin-top:0">${ cards }</div>`;
+	return visionBoard( goals ) + `<div class="nw-projects mz-goalcards" style="margin-top:0">${ cards }</div>`;
 }
 
 /* ---------- Vision board (owner, 2026-12-26) ----------
