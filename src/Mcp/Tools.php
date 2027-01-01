@@ -297,6 +297,84 @@ final class Tools {
 				'annotations' => $write,
 			),
 			array(
+				'name'        => 'get_meal',
+				'title'       => 'Read a meal',
+				'description' => 'One meal in full: its ingredients (food_id and grams when from his Foods list, else its own values), portions, how to make it and the video. Read it before update_meal.',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'meal_id' => array( 'type' => 'integer' ),
+					),
+					'required'   => array( 'meal_id' ),
+				),
+				'annotations' => $read,
+			),
+			array(
+				'name'        => 'update_meal',
+				'title'       => 'Change a meal',
+				'description' => 'Change a meal of the library: only the fields given change. ingredients, when given, replace the whole list (read it first with get_meal and send it back with your changes). Only changes he asked for; never invent an ingredient or amount.',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'meal_id'     => array( 'type' => 'integer' ),
+						'name'        => array(
+							'type'      => 'string',
+							'minLength' => 1,
+							'maxLength' => 120,
+						),
+						'category'    => array(
+							'type' => 'string',
+							'enum' => self::SLOTS,
+						),
+						'video'       => array(
+							'type'        => 'string',
+							'description' => 'https link to the recipe video.',
+						),
+						'how_to_make' => array(
+							'type'        => 'string',
+							'description' => 'Short numbered steps.',
+						),
+						'ingredients' => array(
+							'type'     => 'array',
+							'maxItems' => 40,
+							'items'    => array(
+								'type'       => 'object',
+								'description' => 'Either a food from his Foods list (food_id + grams; the nutrition is worked out from it), or a one-off ingredient with its own name, amount and values. Prefer the Foods list: add a missing food with add_extra first.',
+								'properties'  => array(
+									'food_id' => array( 'type' => 'integer' ),
+									'grams'   => array(
+										'type'        => 'number',
+										'description' => 'Grams (ml for drinks) of that food in the whole recipe.',
+									),
+									'name'    => array( 'type' => 'string' ),
+									'amount'  => array(
+										'type'        => 'string',
+										'description' => 'e.g. 80 g, 2 large, 1 tbsp.',
+									),
+									'kcal'    => array( 'type' => 'number' ),
+									'protein' => array( 'type' => 'number' ),
+									'carbs'   => array( 'type' => 'number' ),
+									'fat'     => array( 'type' => 'number' ),
+									'fiber'   => array( 'type' => 'number' ),
+								),
+							),
+						),
+						'makes'       => array(
+							'type'    => 'number',
+							'minimum' => 1,
+							'default' => 1,
+						),
+						'eat'         => array(
+							'type'    => 'number',
+							'minimum' => 0.5,
+							'default' => 1,
+						),
+					),
+					'required'   => array( 'meal_id' ),
+				),
+				'annotations' => $write,
+			),
+			array(
 				'name'        => 'add_extra',
 				'title'       => 'Add a food',
 				'description' => 'Add a food to his Foods list: an ingredient, topping or drink (oats, eggs, peanut butter, banana, coffee with milk). Recipes take their ingredients from this list, and planned meals their extras. Weighed in grams (ml for drinks); nutrition per 100 g or 100 ml, as on the label. usual = the amount he usually uses (one egg = 50). Check list_meals first so you do not add it twice. Never invent one: add only what he gave you.',
@@ -434,7 +512,7 @@ final class Tools {
 	 * @param string $name Tool name.
 	 */
 	public static function exists( string $name ): bool {
-		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'list_goals', 'check_habit', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'add_meal', 'add_extra', 'update_food', 'plan_meal' ), true );
+		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'list_goals', 'check_habit', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'get_meal', 'add_meal', 'update_meal', 'add_extra', 'update_food', 'plan_meal' ), true );
 	}
 
 	/**
@@ -467,6 +545,10 @@ final class Tools {
 				return array( 'meal' => self::add_meal( $args ) );
 			case 'add_extra':
 				return array( 'extra' => self::add_extra( $args ) );
+			case 'get_meal':
+				return array( 'meal' => self::get_meal( (int) ( $args['meal_id'] ?? 0 ) ) );
+			case 'update_meal':
+				return array( 'meal' => self::update_meal( $args ) );
 			case 'update_food':
 				return array( 'food' => self::update_food( $args ) );
 			case 'plan_meal':
@@ -845,24 +927,7 @@ final class Tools {
 		if ( ! $ings ) {
 			throw new InvalidArgumentException( 'Give at least one ingredient.' );
 		}
-		$foods = array();
-		foreach ( self::items( 'extra' ) as $x ) {
-			$foods[ (int) $x['id'] ] = $x;
-		}
-		foreach ( $ings as $i => $g ) {
-			$fid = (int) ( $g['food_id'] ?? $g['foodId'] ?? 0 );
-			if ( ! $fid ) {
-				continue;
-			}
-			if ( ! isset( $foods[ $fid ] ) || (float) ( $foods[ $fid ]['per'] ?? 0 ) <= 0 ) {
-				throw new InvalidArgumentException( 'No food with id ' . $fid . ' in his Foods list. Use list_meals, or add_extra.' );
-			}
-			$grams = (float) ( $g['grams'] ?? 0 );
-			if ( $grams <= 0 ) {
-				throw new InvalidArgumentException( 'Give the grams of ' . (string) $foods[ $fid ]['name'] . '.' );
-			}
-			$ings[ $i ] = self::from_food( $foods[ $fid ], $grams );
-		}
+		$ings  = self::ingredients( $ings );
 		$video = (string) ( $args['video'] ?? '' );
 		$data  = ItemTypes::clean(
 			'meal',
@@ -889,6 +954,138 @@ final class Tools {
 			throw new InvalidArgumentException( 'The meal was not saved. Try again.' );
 		}
 		return self::meal( $repo->present( (array) $repo->find( $id ) ) );
+	}
+
+	/**
+	 * Sent ingredients, with those from the Foods list worked out.
+	 *
+	 * @param list<array<string, mixed>> $ings Sent rows.
+	 * @return list<array<string, mixed>>
+	 * @throws InvalidArgumentException On an unknown food or no grams.
+	 */
+	private static function ingredients( array $ings ): array {
+		$foods = array();
+		foreach ( self::items( 'extra' ) as $x ) {
+			$foods[ (int) $x['id'] ] = $x;
+		}
+		foreach ( $ings as $i => $g ) {
+			$fid = (int) ( $g['food_id'] ?? $g['foodId'] ?? 0 );
+			if ( ! $fid ) {
+				if ( '' === trim( (string) ( $g['name'] ?? '' ) ) ) {
+					throw new InvalidArgumentException( 'Each ingredient needs a food_id from his Foods list, or its own name.' );
+				}
+				continue;
+			}
+			if ( ! isset( $foods[ $fid ] ) || (float) ( $foods[ $fid ]['per'] ?? 0 ) <= 0 ) {
+				throw new InvalidArgumentException( 'No food with id ' . $fid . ' in his Foods list. Use list_meals, or add_extra.' );
+			}
+			$grams = (float) ( $g['grams'] ?? 0 );
+			if ( $grams <= 0 ) {
+				throw new InvalidArgumentException( 'Give the grams of ' . (string) $foods[ $fid ]['name'] . '.' );
+			}
+			$ings[ $i ] = self::from_food( $foods[ $fid ], $grams );
+		}
+		return array_values( $ings );
+	}
+
+	/**
+	 * Tool: get_meal.
+	 *
+	 * @param int $id Meal id.
+	 * @return array<string, mixed>
+	 * @throws InvalidArgumentException On an unknown meal.
+	 */
+	private static function get_meal( int $id ): array {
+		$m = null;
+		foreach ( self::items( 'meal' ) as $x ) {
+			if ( (int) $x['id'] === $id ) {
+				$m = $x;
+			}
+		}
+		if ( ! $m ) {
+			throw new InvalidArgumentException( 'No meal with id ' . $id . '. Use list_meals.' );
+		}
+		return array_merge(
+			self::meal( $m ),
+			array(
+				'video'       => (string) ( $m['video'] ?? '' ),
+				'how_to_make' => (string) ( $m['notes'] ?? '' ),
+				'ingredients' => array_map(
+					static fn( $g ) => (int) ( $g['foodId'] ?? 0 )
+						? array(
+							'food_id' => (int) $g['foodId'],
+							'grams'   => (float) ( $g['grams'] ?? 0 ),
+							'name'    => (string) ( $g['name'] ?? '' ),
+							'kcal'    => (float) ( $g['kcal'] ?? 0 ),
+						)
+						: array(
+							'name'    => (string) ( $g['name'] ?? '' ),
+							'amount'  => (string) ( $g['amount'] ?? '' ),
+							'kcal'    => (float) ( $g['kcal'] ?? 0 ),
+							'protein' => (float) ( $g['protein'] ?? 0 ),
+							'carbs'   => (float) ( $g['carbs'] ?? 0 ),
+							'fat'     => (float) ( $g['fat'] ?? 0 ),
+							'fiber'   => (float) ( $g['fiber'] ?? 0 ),
+						),
+					(array) ( $m['ingredients'] ?? array() )
+				),
+			)
+		);
+	}
+
+	/**
+	 * Tool: update_meal.
+	 *
+	 * @param array<string, mixed> $args Arguments.
+	 * @return array<string, mixed>
+	 * @throws InvalidArgumentException On bad arguments.
+	 */
+	private static function update_meal( array $args ): array {
+		$id   = (int) ( $args['meal_id'] ?? 0 );
+		$repo = new ItemRepository();
+		$row  = $id ? $repo->find( $id ) : null;
+		if ( ! $row || 'meal' !== ( $row['type'] ?? '' ) ) {
+			throw new InvalidArgumentException( 'No meal with id ' . $id . '. Use list_meals.' );
+		}
+		$sent = array();
+		if ( isset( $args['name'] ) ) {
+			$sent['name'] = trim( sanitize_text_field( (string) $args['name'] ) );
+			if ( '' === $sent['name'] ) {
+				throw new InvalidArgumentException( 'A meal needs a name.' );
+			}
+		}
+		if ( isset( $args['category'] ) ) {
+			if ( ! in_array( $args['category'], self::SLOTS, true ) ) {
+				throw new InvalidArgumentException( 'category must be breakfast, lunch, snack or dinner.' );
+			}
+			$sent['cat'] = (string) $args['category'];
+		}
+		if ( isset( $args['video'] ) ) {
+			$sent['video'] = (string) $args['video'];
+		}
+		if ( isset( $args['how_to_make'] ) ) {
+			$sent['notes'] = (string) $args['how_to_make'];
+		}
+		if ( isset( $args['makes'] ) ) {
+			$sent['makes'] = max( 1, (float) $args['makes'] );
+		}
+		if ( isset( $args['eat'] ) ) {
+			$sent['eat'] = max( 0.5, (float) $args['eat'] );
+		}
+		if ( isset( $args['ingredients'] ) ) {
+			$ings = array_values( array_filter( (array) $args['ingredients'], 'is_array' ) );
+			if ( ! $ings ) {
+				throw new InvalidArgumentException( 'Give at least one ingredient.' );
+			}
+			$sent['ingredients'] = self::ingredients( $ings );
+		}
+		if ( ! $sent ) {
+			throw new InvalidArgumentException( 'Nothing to change.' );
+		}
+		$data = array_merge( ItemRepository::data( $row ), ItemTypes::clean( 'meal', $sent ) );
+		$repo->update( $id, array( 'data' => (string) wp_json_encode( $data ) ) );
+		self::$all = null;
+		return self::get_meal( $id );
 	}
 
 	/**
