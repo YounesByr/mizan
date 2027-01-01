@@ -73,6 +73,7 @@ final class TaskRepository extends Repository {
 			'area'       => '%s',
 			'priority'   => '%s',
 			'goal_id'    => '%d',
+			'checklist'  => '%s',
 			'due_date'   => '%s',
 			'sort_order' => '%d',
 			'done_at'    => '%s',
@@ -113,12 +114,45 @@ final class TaskRepository extends Repository {
 			'priority'  => (string) $row['priority'],
 			// The goal this task moves forward (0 = none). Owner, 2027-01-01.
 			'goalId'    => (int) ( $row['goal_id'] ?? 0 ),
+			// Subtasks (owner, 2027-01-01): small steps inside the task, each ticked.
+			'checklist' => self::checklist_out( $row['checklist'] ?? '' ),
 			'due'       => Db::date_out( $row['due_date'] ),
 			'order'     => (int) $row['sort_order'],
 			'doneAt'    => Db::to_ms( $row['done_at'] ),
 			'createdAt' => Db::to_ms( $row['created_at'] ),
 			'updatedAt' => Db::to_ms( $row['updated_at'] ),
 		);
+	}
+
+	/**
+	 * Subtasks as stored (JSON) to the API shape.
+	 *
+	 * @param mixed $json Stored value.
+	 * @return list<array{title: string, done: bool}>
+	 */
+	public static function checklist_out( mixed $json ): array {
+		$list = is_string( $json ) && '' !== $json ? json_decode( $json, true ) : array();
+		return self::checklist_in( is_array( $list ) ? $list : array() );
+	}
+
+	/**
+	 * Clean sent subtasks: at most 50, each a title (up to 200) and done.
+	 *
+	 * @param mixed $list Sent list.
+	 * @return list<array{title: string, done: bool}>
+	 */
+	public static function checklist_in( mixed $list ): array {
+		$out = array();
+		foreach ( array_slice( (array) $list, 0, 50 ) as $s ) {
+			$title = is_array( $s ) ? mb_substr( trim( sanitize_text_field( (string) ( $s['title'] ?? '' ) ) ), 0, 200 ) : '';
+			if ( '' !== $title ) {
+				$out[] = array(
+					'title' => $title,
+					'done'  => ! empty( $s['done'] ),
+				);
+			}
+		}
+		return $out;
 	}
 
 	/**

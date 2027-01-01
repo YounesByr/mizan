@@ -26,7 +26,7 @@ final class Schema {
 	/**
 	 * Bump when a statement changes; Installer runs dbDelta again.
 	 */
-	public const VERSION = 3;
+	public const VERSION = 4;
 
 	/**
 	 * Statements for every table.
@@ -48,6 +48,7 @@ status varchar(10) NOT NULL DEFAULT 'inbox',
 area varchar(20) NOT NULL DEFAULT '',
 priority varchar(10) NOT NULL DEFAULT '',
 goal_id bigint(20) unsigned NOT NULL DEFAULT 0,
+checklist longtext,
 due_date date DEFAULT NULL,
 sort_order bigint(20) NOT NULL DEFAULT 0,
 done_at datetime DEFAULT NULL,

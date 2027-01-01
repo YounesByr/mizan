@@ -29,23 +29,34 @@ final class TasksController extends Controller {
 	/**
 	 * Fields the API accepts.
 	 */
-	private const FIELDS = array( 'title', 'notes', 'kind', 'status', 'area', 'priority', 'due', 'goalId' );
+	private const FIELDS = array( 'title', 'notes', 'kind', 'status', 'area', 'priority', 'due', 'goalId', 'checklist' );
 
 	/**
 	 * Register the routes.
 	 */
 	public function register_routes(): void {
 		$fields          = array(
-			'title'    => self::line( 200 ),
-			'notes'    => self::text( 4000 ),
-			'kind'     => self::choice( TaskRepository::KINDS ),
-			'status'   => self::choice( TaskRepository::STATUSES ),
-			'area'     => self::choice( TaskRepository::AREAS ),
-			'priority' => self::choice( TaskRepository::PRIORITIES ),
-			'due'      => self::date(),
-			'goalId'   => array(
+			'title'     => self::line( 200 ),
+			'notes'     => self::text( 4000 ),
+			'kind'      => self::choice( TaskRepository::KINDS ),
+			'status'    => self::choice( TaskRepository::STATUSES ),
+			'area'      => self::choice( TaskRepository::AREAS ),
+			'priority'  => self::choice( TaskRepository::PRIORITIES ),
+			'due'       => self::date(),
+			'goalId'    => array(
 				'type'    => 'integer',
 				'minimum' => 0,
+			),
+			'checklist' => array(
+				'type'     => 'array',
+				'maxItems' => 50,
+				'items'    => array(
+					'type'       => 'object',
+					'properties' => array(
+						'title' => array( 'type' => 'string' ),
+						'done'  => array( 'type' => 'boolean' ),
+					),
+				),
 			),
 		);
 		$create          = $fields;
@@ -215,6 +226,8 @@ final class TasksController extends Controller {
 		foreach ( $sent as $key => $value ) {
 			if ( 'due' === $key ) {
 				$out['due_date'] = Db::date_in( $value );
+			} elseif ( 'checklist' === $key ) {
+				$out['checklist'] = (string) wp_json_encode( TaskRepository::checklist_in( $value ) );
 			} elseif ( 'goalId' === $key ) {
 				$out['goal_id'] = self::goal( (int) $value );
 			} else {

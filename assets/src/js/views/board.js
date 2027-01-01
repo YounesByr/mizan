@@ -10,7 +10,7 @@ import { esc } from '../lib/format.js';
 import { post } from '../lib/api.js';
 import { toast } from '../lib/ui.js';
 import { write, keepTask } from './actions.js';
-import { store, task, tasks, byOrder, STATUSES, AREAS, areaChip, goalChip, dueHTML, prio, nowLimit } from './model.js';
+import { store, task, tasks, byOrder, STATUSES, AREAS, areaChip, goalChip, subBadge, dueHTML, prio, nowLimit } from './model.js';
 
 const pref = ( k, v ) => {
 	try {
@@ -64,8 +64,8 @@ export function viewBoard() {
 						const chip = areaChip( t.area ) + goalChip( t.goalId );
 						const title = `<div class="nw-t">${ esc( t.title ) }</div>`;
 						const top = chip ? `<div class="nw-ctop">${ chip }</div>${ title }` : `<div class="nw-ctop nw-ctop-t">${ title }</div>`;
-						const foot = dueHTML( t.due, t.status ) + prio( t.priority );
-						return `<article class="nw-card${ t.status === 'done' ? ' nw-done' : '' }" data-drag data-id="${ t.id }" tabindex="0">${ top }${ foot ? `<div class="nw-cfoot">${ dueHTML( t.due, t.status ) }<span class="nw-sp"></span>${ prio( t.priority ) }</div>` : '' }</article>`;
+						const foot = dueHTML( t.due, t.status ) + subBadge( t ) + prio( t.priority );
+						return `<article class="nw-card${ t.status === 'done' ? ' nw-done' : '' }" data-drag data-id="${ t.id }" tabindex="0">${ top }${ foot ? `<div class="nw-cfoot">${ dueHTML( t.due, t.status ) }${ subBadge( t ) }<span class="nw-sp"></span>${ prio( t.priority ) }</div>` : '' }</article>`;
 					} )
 					.join( '' ) +
 				( s.key === 'done' && total > DONE_SHOWN

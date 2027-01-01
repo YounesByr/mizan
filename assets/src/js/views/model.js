@@ -112,6 +112,16 @@ export function goalNext( g ) {
 	}
 	return goalTasks( g.id ).length ? null : g.next ? { title: g.next } : null;
 }
+/** Subtasks done / all, as a small badge (none when the task has none). */
+export function subBadge( t ) {
+	const list = ( t && t.checklist ) || [];
+	if ( ! list.length ) {
+		return '';
+	}
+	const done = list.filter( ( s ) => s.done ).length;
+	return `<span class="mz-subb${ done === list.length ? ' mz-suball' : '' }" title="${ esc( __( 'Subtasks', 'mizan' ) ) }">${ ic( 'list-checks', 13 ) }${ done }/${ list.length }</span>`;
+}
+
 /** The goal a task moves forward, as a small chip. */
 export function goalChip( gid ) {
 	const g = gid && S.items[ gid ];

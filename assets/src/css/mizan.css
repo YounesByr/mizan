@@ -958,3 +958,16 @@ html, body { overflow-x: clip; }
 	.mz-hdot { width: 30px; height: 30px; }
 	.mz-ghabit { flex-wrap: wrap; } .mz-ghabit span { margin-left: 22px; width: 100%; }
 }
+
+/* Subtasks (owner, 2027-01-01) */
+.mz-subn { margin-left: 6px; color: var(--nw-muted); font-weight: 500; }
+.mz-subs { display: grid; gap: 2px; margin-bottom: 6px; }
+.mz-sub { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 8px; }
+.mz-sub:hover { background: var(--nw-field); }
+.mz-subtick { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--nw-muted); cursor: pointer; }
+.mz-sub.nw-done .mz-subtick { color: var(--nw-accent); }
+.mz-subt { flex: 1; min-width: 0; height: 34px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--nw-fg); font: inherit; font-size: 15px; }
+.mz-subt:focus { outline: none; background: var(--nw-surface); box-shadow: inset 0 0 0 1px var(--nw-line); }
+.mz-sub.nw-done .mz-subt { color: var(--nw-muted); text-decoration: line-through; }
+.mz-subb { display: inline-flex; align-items: center; gap: 4px; color: var(--nw-muted); font: 600 12px/1 var(--nw-font-head); font-variant-numeric: tabular-nums; }
+.mz-subb.mz-suball { color: var(--nw-accent); }

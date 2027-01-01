@@ -121,6 +121,7 @@ final class ImportController extends Controller {
 					'area'       => in_array( $area, TaskRepository::AREAS, true ) ? $area : '',
 					'priority'   => in_array( $priority, TaskRepository::PRIORITIES, true ) ? $priority : '',
 					'due_date'   => Db::date_in( $t['due'] ?? '' ),
+					'checklist'  => (string) wp_json_encode( TaskRepository::checklist_in( $t['checklist'] ?? array() ) ),
 					'sort_order' => $tasks->append_order( 'status', $status ),
 					'done_at'    => 'done' === $status ? ( is_numeric( $t['doneAt'] ?? null ) && $t['doneAt'] > 0 ? gmdate( 'Y-m-d H:i:s', (int) ( $t['doneAt'] / 1000 ) ) : Db::now() ) : null,
 				)

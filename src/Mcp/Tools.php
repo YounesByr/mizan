@@ -82,7 +82,7 @@ final class Tools {
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
-						'status' => array(
+						'status'   => array(
 							'type' => 'string',
 							'enum' => self::STATUSES,
 						),
@@ -104,7 +104,7 @@ final class Tools {
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
-						'title'  => array(
+						'title'    => array(
 							'type'      => 'string',
 							'minLength' => 1,
 							'maxLength' => 200,
@@ -120,9 +120,15 @@ final class Tools {
 							'type'        => 'string',
 							'description' => 'Due date, YYYY-MM-DD.',
 						),
-						'goal_id' => array(
+						'goal_id'  => array(
 							'type'        => 'integer',
 							'description' => 'The goal this task moves forward; its area is used when none is given.',
+						),
+						'subtasks' => array(
+							'type'        => 'array',
+							'maxItems'    => 50,
+							'items'       => array( 'type' => 'string' ),
+							'description' => 'Small steps inside the task, in order.',
 						),
 					),
 					'required'   => array( 'title' ),
@@ -169,7 +175,7 @@ final class Tools {
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
-						'id'     => array( 'type' => 'integer' ),
+						'id'       => array( 'type' => 'integer' ),
 						'status' => array(
 							'type' => 'string',
 							'enum' => self::STATUSES,
@@ -480,14 +486,15 @@ final class Tools {
 	 */
 	private static function task( array $row ): array {
 		return array(
-			'id'     => (int) $row['id'],
-			'title'  => (string) $row['title'],
-			'status' => (string) $row['status'],
-			'area'   => (string) $row['area'],
-			'due'    => Db::date_out( $row['due_date'] ),
-			'notes'  => (string) $row['notes'],
-			'goalId' => (int) ( $row['goal_id'] ?? 0 ),
-			'doneOn' => $row['done_at'] ? wp_date( 'Y-m-d', (int) strtotime( $row['done_at'] . ' UTC' ) ) : '',
+			'id'       => (int) $row['id'],
+			'title'    => (string) $row['title'],
+			'status'   => (string) $row['status'],
+			'area'     => (string) $row['area'],
+			'due'      => Db::date_out( $row['due_date'] ),
+			'notes'    => (string) $row['notes'],
+			'goalId'   => (int) ( $row['goal_id'] ?? 0 ),
+			'subtasks' => TaskRepository::checklist_out( $row['checklist'] ?? '' ),
+			'doneOn'   => $row['done_at'] ? wp_date( 'Y-m-d', (int) strtotime( $row['done_at'] . ' UTC' ) ) : '',
 		);
 	}
 
@@ -563,6 +570,7 @@ final class Tools {
 				'area'       => $area,
 				'due_date'   => Db::date_in( (string) ( $args['due'] ?? '' ) ),
 				'goal_id'    => $goal,
+				'checklist'  => (string) wp_json_encode( TaskRepository::checklist_in( array_map( static fn( $t ) => array( 'title' => (string) $t ), (array) ( $args['subtasks'] ?? array() ) ) ) ),
 				'sort_order' => $repo->append_order( 'status', $status ),
 			)
 		);

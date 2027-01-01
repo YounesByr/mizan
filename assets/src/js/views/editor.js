@@ -1,7 +1,8 @@
 /**
  * The task editor, in NovaWork's dialog (views/dialog.js).
  */
-import { __ } from '../lib/i18n.js';
+import { __, sprintf } from '../lib/i18n.js';
+import { ic, icf } from '../lib/icons.js';
 import { esc } from '../lib/format.js';
 import { post, patch, del } from '../lib/api.js';
 import { toast } from '../lib/ui.js';
@@ -16,6 +17,60 @@ const STATUS_OPTIONS = () => [
 	[ 'later', __( 'Later', 'mizan' ) ],
 	[ 'done', __( 'Done', 'mizan' ) ],
 ];
+
+/*
+ * Subtasks (owner, 2027-01-01): small steps inside a task, each ticked. They
+ * are saved with the task; the card shows done / all.
+ */
+const subRow = ( s ) =>
+	`<div class="mz-sub${ s.done ? ' nw-done' : '' }"><button class="mz-subtick" type="button" data-subtick aria-pressed="${ !! s.done }" aria-label="${ esc( __( 'Done', 'mizan' ) ) }">${ s.done ? icf( 'check-circle', 20 ) : ic( 'circle', 20 ) }</button><input class="mz-subt" data-subtitle maxlength="200" value="${ esc( s.title ) }" aria-label="${ esc( __( 'Subtask', 'mizan' ) ) }"><button class="nw-iconbtn" type="button" data-subdel aria-label="${ esc( __( 'Remove', 'mizan' ) ) }">${ ic( 'x', 14 ) }</button></div>`;
+const subsField = ( list ) =>
+	`<div class="nw-field"><label>${ esc( __( 'Subtasks', 'mizan' ) ) } <span class="mz-subn" data-subn></span></label><div class="mz-subs" data-subs>${ list.map( subRow ).join( '' ) }</div><input class="nw-input mz-subnew" data-subnew maxlength="200" placeholder="${ esc( __( 'Add a subtask, then Enter', 'mizan' ) ) }"></div>`;
+const form = () => document.getElementById( 'nw-dlg-form' );
+const readSubs = () =>
+	[ ...form().querySelectorAll( '.mz-sub' ) ]
+		.map( ( r ) => ( { title: r.querySelector( '[data-subtitle]' ).value.trim(), done: r.querySelector( '[data-subtick]' ).getAttribute( 'aria-pressed' ) === 'true' } ) )
+		.filter( ( s ) => s.title );
+function wireSubs() {
+	const f = form();
+	const box = f && f.querySelector( '[data-subs]' );
+	if ( ! box ) {
+		return;
+	}
+	const count = () => {
+		const list = readSubs();
+		f.querySelector( '[data-subn]' ).textContent = list.length ? sprintf( __( '%1$d of %2$d done', 'mizan' ), list.filter( ( s ) => s.done ).length, list.length ) : '';
+	};
+	box.addEventListener( 'click', ( e ) => {
+		const tick = e.target.closest( '[data-subtick]' );
+		const del = e.target.closest( '[data-subdel]' );
+		if ( tick ) {
+			const on = tick.getAttribute( 'aria-pressed' ) !== 'true';
+			tick.setAttribute( 'aria-pressed', String( on ) );
+			tick.innerHTML = on ? icf( 'check-circle', 20 ) : ic( 'circle', 20 );
+			tick.closest( '.mz-sub' ).classList.toggle( 'nw-done', on );
+		} else if ( del ) {
+			del.closest( '.mz-sub' ).remove();
+		}
+		count();
+	} );
+	const input = f.querySelector( '[data-subnew]' );
+	input.addEventListener( 'keydown', ( e ) => {
+		if ( e.key !== 'Enter' ) {
+			return;
+		}
+		// Enter adds the subtask; it never submits the task.
+		e.preventDefault();
+		const title = input.value.trim();
+		if ( title ) {
+			box.insertAdjacentHTML( 'beforeend', subRow( { title, done: false } ) );
+			input.value = '';
+			count();
+		}
+	} );
+	box.addEventListener( 'keydown', ( e ) => e.key === 'Enter' && e.target.matches( '[data-subtitle]' ) && e.preventDefault() );
+	count();
+}
 
 /**
  * Open the editor for a task, or for a new one with some fields preset.
@@ -49,6 +104,7 @@ export function openTask( id, preset = {} ) {
 		( items( 'goal' ).length ? sel( 'goalId', __( 'Goal it moves forward', 'mizan' ), goalOpts, Number( t.goalId ) || 0 ) : '' ) +
 		`<div class="nw-two">${ sel( 'priority', __( 'Priority', 'mizan' ), prioOpts, t.priority || '' ) }<div class="nw-field"><label for="mz-f-due">${ esc( __( 'Due', 'mizan' ) ) }</label><input class="nw-input" type="date" id="mz-f-due" name="due" value="${ esc( t.due || '' ) }"></div></div>` +
 		( t.status === 'inbox' || t.kind === 'idea' ? `<div class="nw-two">${ sel( 'kind', __( 'Kind', 'mizan' ), kindOpts, t.kind || 'task' ) }<div></div></div>` : '' ) +
+		subsField( t.checklist || [] ) +
 		`<div class="nw-field"><label for="mz-f-notes">${ esc( __( 'Notes', 'mizan' ) ) }</label><textarea class="nw-input" id="mz-f-notes" name="notes" maxlength="4000" placeholder="${ esc( __( 'Details, links, the first small step…', 'mizan' ) ) }">${ esc( t.notes || '' ) }</textarea></div>` +
 		actions( !! id );
 
@@ -61,6 +117,7 @@ export function openTask( id, preset = {} ) {
 			due: String( data.get( 'due' ) || '' ),
 			notes: String( data.get( 'notes' ) || '' ),
 		};
+		v.checklist = readSubs();
 		if ( data.has( 'goalId' ) ) {
 			v.goalId = Number( data.get( 'goalId' ) ) || 0;
 			const g = v.goalId && items( 'goal' ).find( ( x ) => x.id === v.goalId );
@@ -86,6 +143,8 @@ export function openTask( id, preset = {} ) {
 		keepTask( saved );
 		return true;
 	} );
+
+	wireSubs();
 
 	if ( id ) {
 		onDelete( async () => {

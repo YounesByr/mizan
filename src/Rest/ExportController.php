@@ -51,15 +51,16 @@ final class ExportController extends Controller {
 		foreach ( $task_repo->all() as $row ) {
 			$t       = $task_repo->present( $row );
 			$tasks[] = array(
-				'title'    => $t['title'],
-				'notes'    => $t['notes'],
-				'kind'     => $t['kind'],
-				'status'   => $t['status'],
-				'area'     => $t['area'],
-				'priority' => $t['priority'],
-				'due'      => $t['due'],
-				'doneAt'   => $t['doneAt'],
-				'goalId'   => $t['goalId'],
+				'title'     => $t['title'],
+				'notes'     => $t['notes'],
+				'kind'      => $t['kind'],
+				'status'    => $t['status'],
+				'area'      => $t['area'],
+				'priority'  => $t['priority'],
+				'due'       => $t['due'],
+				'doneAt'    => $t['doneAt'],
+				'goalId'    => $t['goalId'],
+				'checklist' => $t['checklist'],
 			);
 		}
 
