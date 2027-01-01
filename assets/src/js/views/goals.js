@@ -27,7 +27,7 @@ const goalMeta = ( g ) => {
 export function viewGoals() {
 	const goals = items( 'goal' );
 	const cards = AREAS()
-		.map( ( a ) => {
+		.map( ( a, i ) => {
 			const mine = goals.filter( ( g ) => g.area === a.key );
 			// Next up: the first open task of the first goal that has one.
 			const next = mine.map( goalNext ).find( Boolean );
@@ -40,12 +40,15 @@ export function viewGoals() {
 			const hab = mine.flatMap( ( g ) => goalHabits( g.id ) );
 			const habRows = hab.length ? `<div class="mz-ghabits">${ hab.map( ( h ) => `<button type="button" class="mz-ghabit" data-act="h-edit" data-id="${ h.id }">${ ic( 'repeat', 14 ) }<b>${ esc( h.title ) }</b><span>${ esc( habitLine( h ) ) }</span></button>` ).join( '' ) }</div>` : '';
 			const avg = mine.length ? Math.round( mine.reduce( ( s, g ) => s + goalProgress( g ), 0 ) / mine.length ) : 0;
-			return `<article class="nw-proj" style="--nw-c:${ col( a.color ) }"><header><span class="nw-dot"></span><h3>${ esc( a.label ) }</h3><button class="nw-iconbtn nw-sqbtn" type="button" data-act="g-new" data-v="${ a.key }" aria-label="${ esc( sprintf( __( 'Add a goal to %s', 'mizan' ), a.label ) ) }">${ ic( 'plus', 15 ) }</button></header><div class="mz-goals">${ rows }</div>${ habRows }<div class="nw-stats"><span class="nw-badge${ mine.length ? ' nw-active' : ' nw-paused' }">${ esc(
+			return `<article class="nw-proj" style="--nw-c:${ col( a.color ) };order:${ i }"><header><span class="nw-dot"></span><h3>${ esc( a.label ) }</h3><button class="nw-iconbtn nw-sqbtn" type="button" data-act="g-new" data-v="${ a.key }" aria-label="${ esc( sprintf( __( 'Add a goal to %s', 'mizan' ), a.label ) ) }">${ ic( 'plus', 15 ) }</button></header><div class="mz-goals">${ rows }</div>${ habRows }<div class="nw-stats"><span class="nw-badge${ mine.length ? ' nw-active' : ' nw-paused' }">${ esc(
 				mine.length ? sprintf( /* translators: %d: percent. */ __( '%d%% overall', 'mizan' ), avg ) : __( 'Empty', 'mizan' )
 			) }</span></div>${ next ? `<div class="nw-next-up"><span>${ esc( __( 'Next up', 'mizan' ) ) }</span>${ next.id ? `<b class="mz-nextt" data-act="edit-task" data-id="${ next.id }">${ esc( next.title ) }</b>` : `<b>${ esc( next.title ) }</b>` }</div>` : '' }</article>`;
-		} )
-		.join( '' );
-	return visionBoard( goals ) + `<div class="nw-projects mz-goalcards" style="margin-top:0">${ cards }</div>`;
+		} );
+	// Two columns that each stack their cards (owner, 2027-01-01): a short card
+	// leaves no hole. Cards alternate left and right, so areas still read in
+	// order; on one column `order` puts them back in sequence.
+	const half = ( r ) => cards.filter( ( _, i ) => i % 2 === r ).join( '' );
+	return visionBoard( goals ) + `<div class="nw-projects mz-goalcards" style="margin-top:0"><div class="mz-gcol">${ half( 0 ) }</div><div class="mz-gcol">${ half( 1 ) }</div></div>`;
 }
 
 /* ---------- Vision board (owner, 2026-12-26) ----------

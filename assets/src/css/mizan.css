@@ -972,7 +972,14 @@ html, body { overflow-x: clip; }
 .mz-subb { display: inline-flex; align-items: center; gap: 4px; color: var(--nw-muted); font: 600 12px/1 var(--nw-font-head); font-variant-numeric: tabular-nums; }
 .mz-subb.mz-suball { color: var(--nw-accent); }
 
-/* Goal cards keep their own height (owner, 2027-01-01): no stretching to the row. */
-.mz-goalcards { align-items: start; }
+/* Goal cards keep their own height and stack in two columns, like a
+   Pinterest board (owner, 2027-01-01). One column on a narrow page, where
+   each card's `order` keeps the areas in sequence. */
+.nw-projects.mz-goalcards { display: flex; gap: 14px; align-items: flex-start; }
+.mz-gcol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .mz-goalcards .nw-proj { min-height: 0; }
 .mz-goalcards .nw-proj .mz-goals { flex: none; align-content: start; }
+@container nw-page (max-width: 739.98px) {
+	.nw-projects.mz-goalcards { flex-direction: column; align-items: stretch; }
+	.mz-gcol { display: contents; }
+}
