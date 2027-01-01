@@ -219,7 +219,7 @@ final class Tools {
 			array(
 				'name'        => 'list_meals',
 				'title'       => 'List meals',
-				'description' => 'Meals in the library (id, name, category, calories and protein of what is eaten), and his Foods list (ingredients, toppings and drinks; nutrition per 100 g or ml), to avoid duplicates or to plan the week.',
+				'description' => 'Meals in the library (id, name, category, calories, protein, carbs, fat and fiber of what is eaten), and his Foods list (ingredients, toppings and drinks; nutrition per 100 g or ml), to avoid duplicates or to plan the week.',
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
@@ -295,6 +295,21 @@ final class Tools {
 					'required'   => array( 'name', 'category', 'ingredients' ),
 				),
 				'annotations' => $write,
+			),
+			array(
+				'name'        => 'meal_plan',
+				'title'       => 'Meal plan of a week',
+				'description' => 'A week of planned meals (Monday to Sunday): each day\'s slots with the meal, portions eaten, extras in grams and their calories, protein, carbs, fat and fiber, the day\'s total, and his daily targets. Use it to check the week against the targets before changing portions or extras with plan_meal.',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'week_of' => array(
+							'type'        => 'string',
+							'description' => 'Any day of the week wanted, YYYY-MM-DD; this week when left out.',
+						),
+					),
+				),
+				'annotations' => $read,
 			),
 			array(
 				'name'        => 'get_meal',
@@ -512,7 +527,7 @@ final class Tools {
 	 * @param string $name Tool name.
 	 */
 	public static function exists( string $name ): bool {
-		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'list_goals', 'check_habit', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'get_meal', 'add_meal', 'update_meal', 'add_extra', 'update_food', 'plan_meal' ), true );
+		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'list_goals', 'check_habit', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'meal_plan', 'get_meal', 'add_meal', 'update_meal', 'add_extra', 'update_food', 'plan_meal' ), true );
 	}
 
 	/**
@@ -545,6 +560,8 @@ final class Tools {
 				return array( 'meal' => self::add_meal( $args ) );
 			case 'add_extra':
 				return array( 'extra' => self::add_extra( $args ) );
+			case 'meal_plan':
+				return self::meal_plan( (string) ( $args['week_of'] ?? '' ) );
 			case 'get_meal':
 				return array( 'meal' => self::get_meal( (int) ( $args['meal_id'] ?? 0 ) ) );
 			case 'update_meal':
@@ -835,21 +852,22 @@ final class Tools {
 	 * @return array<string, mixed>
 	 */
 	private static function meal( array $m ): array {
-		$f     = self::portion( $m );
-		$sum   = array(
-			'kcal'    => 0.0,
-			'protein' => 0.0,
-		);
+		$f   = self::portion( $m );
+		$sum = array_fill_keys( self::MACROS, 0.0 );
 		foreach ( (array) ( $m['ingredients'] ?? array() ) as $g ) {
-			$sum['kcal']    += (float) ( $g['kcal'] ?? 0 );
-			$sum['protein'] += (float) ( $g['protein'] ?? 0 );
+			foreach ( self::MACROS as $k ) {
+				$sum[ $k ] += (float) ( $g[ $k ] ?? 0 ) * $f;
+			}
 		}
 		return array(
 			'id'          => (int) $m['id'],
 			'name'        => (string) ( $m['name'] ?? '' ),
 			'category'    => (string) ( $m['cat'] ?? '' ),
-			'kcal'        => (int) round( $sum['kcal'] * $f ),
-			'protein'     => round( $sum['protein'] * $f, 1 ),
+			'kcal'        => (int) round( $sum['kcal'] ),
+			'protein'     => round( $sum['protein'], 1 ),
+			'carbs'       => round( $sum['carbs'], 1 ),
+			'fat'         => round( $sum['fat'], 1 ),
+			'fiber'       => round( $sum['fiber'], 1 ),
 			'makes'       => (float) ( $m['makes'] ?? 1 ),
 			'eat'         => (float) ( $m['eat'] ?? 1 ),
 			'ingredients' => count( (array) ( $m['ingredients'] ?? array() ) ),
@@ -1344,34 +1362,174 @@ final class Tools {
 		return $n ? $n : 3;
 	}
 
+	/** The five values every meal, food and target carries. */
+	private const MACROS = array( 'kcal', 'protein', 'carbs', 'fat', 'fiber' );
+
 	/**
-	 * Calories of one planned slot: the portions eaten that day (the meal's
-	 * own when the plan sets none) plus its extras.
+	 * Calories of one planned slot (see plan_macros).
 	 *
-	 * @param array<string, mixed>               $plan  Plan item.
-	 * @param array<int, array<string, mixed>>   $meals Meals by id.
+	 * @param array<string, mixed>             $plan  Plan item.
+	 * @param array<int, array<string, mixed>> $meals Meals by id.
 	 */
 	private static function plan_kcal( array $plan, array $meals ): float {
+		return self::plan_macros( $plan, $meals )['kcal'];
+	}
+
+	/**
+	 * Nutrition of one planned slot: the portions eaten that day (the meal's
+	 * own when the plan sets none) plus its extras.
+	 *
+	 * @param array<string, mixed>             $plan  Plan item.
+	 * @param array<int, array<string, mixed>> $meals Meals by id.
+	 * @return array<string, float>
+	 */
+	private static function plan_macros( array $plan, array $meals ): array {
+		$out  = array_fill_keys( self::MACROS, 0.0 );
 		$meal = $meals[ (int) ( $plan['mealId'] ?? 0 ) ] ?? null;
 		if ( ! $meal ) {
-			return 0.0;
+			return $out;
 		}
-		$sum = 0.0;
+		$eat = (float) ( $plan['eat'] ?? 0 );
+		$f   = self::portion( $eat > 0 ? array_merge( $meal, array( 'eat' => $eat ) ) : $meal );
 		foreach ( (array) ( $meal['ingredients'] ?? array() ) as $g ) {
-			$sum += (float) ( $g['kcal'] ?? 0 );
+			foreach ( self::MACROS as $k ) {
+				$out[ $k ] += (float) ( $g[ $k ] ?? 0 ) * $f;
+			}
 		}
-		$eat   = (float) ( $plan['eat'] ?? 0 );
-		$total = $sum * self::portion( $eat > 0 ? array_merge( $meal, array( 'eat' => $eat ) ) : $meal );
 		$extra = array();
 		foreach ( self::items( 'extra' ) as $x ) {
-			// Per gram (per 100 g on the label), or per serving for a 1.12.0 extra.
-			$per                     = (float) ( $x['per'] ?? 0 );
-			$extra[ (int) $x['id'] ] = (float) ( $x['kcal'] ?? 0 ) / ( $per > 0 ? $per : 1.0 );
+			$extra[ (int) $x['id'] ] = $x;
 		}
 		foreach ( (array) ( $plan['extras'] ?? array() ) as $r ) {
-			$total += ( $extra[ (int) ( $r['extraId'] ?? 0 ) ] ?? 0.0 ) * (float) ( $r['qty'] ?? 0 );
+			$x = $extra[ (int) ( $r['extraId'] ?? 0 ) ] ?? null;
+			if ( ! $x ) {
+				continue;
+			}
+			// Per gram (per 100 g on the label), or per serving for a 1.12.0 extra.
+			$per = (float) ( $x['per'] ?? 0 );
+			$q   = (float) ( $r['qty'] ?? 0 ) / ( $per > 0 ? $per : 1.0 );
+			foreach ( self::MACROS as $k ) {
+				$out[ $k ] += (float) ( $x[ $k ] ?? 0 ) * $q;
+			}
 		}
-		return $total;
+		return $out;
+	}
+
+	/**
+	 * Daily targets from the settings.
+	 *
+	 * @return array<string, int>
+	 */
+	private static function targets(): array {
+		$all = Settings::all();
+		$out = array();
+		foreach ( self::MACROS as $k ) {
+			$out[ $k ] = (int) ( $all[ $k ] ?? 0 );
+		}
+		return $out;
+	}
+
+	/**
+	 * Rounded values (kcal whole, grams to one decimal).
+	 *
+	 * @param array<string, float> $v Values.
+	 * @return array<string, float|int>
+	 */
+	private static function rounded( array $v ): array {
+		$out = array();
+		foreach ( self::MACROS as $k ) {
+			$out[ $k ] = 'kcal' === $k ? (int) round( $v[ $k ] ?? 0 ) : round( (float) ( $v[ $k ] ?? 0 ), 1 );
+		}
+		return $out;
+	}
+
+	/**
+	 * Tool: meal_plan. A week of planned meals, each day against the targets.
+	 *
+	 * @param string $start Any day of the week wanted (Y-m-d), today when empty.
+	 * @return array<string, mixed>
+	 */
+	private static function meal_plan( string $start ): array {
+		$mon   = self::monday( Db::is_date( $start ) ? $start : wp_date( 'Y-m-d' ) );
+		$meals = array();
+		foreach ( self::items( 'meal' ) as $m ) {
+			$meals[ (int) $m['id'] ] = $m;
+		}
+		$foods = array();
+		foreach ( self::items( 'extra' ) as $x ) {
+			$foods[ (int) $x['id'] ] = $x;
+		}
+		$plans = self::items( 'plan' );
+		$days  = array();
+		for ( $i = 0; $i < 7; $i++ ) {
+			$date  = self::plus( $mon, $i );
+			$total = array_fill_keys( self::MACROS, 0.0 );
+			$slots = array();
+			foreach ( self::SLOTS as $slot ) {
+				foreach ( $plans as $p ) {
+					if ( ( $p['date'] ?? '' ) !== $date || ( $p['slot'] ?? '' ) !== $slot || ! isset( $meals[ (int) ( $p['mealId'] ?? 0 ) ] ) ) {
+						continue;
+					}
+					$m = $meals[ (int) $p['mealId'] ];
+					$v = self::plan_macros( $p, $meals );
+					foreach ( self::MACROS as $k ) {
+						$total[ $k ] += $v[ $k ];
+					}
+					$slots[] = array(
+						'slot'     => $slot,
+						'meal_id'  => (int) $m['id'],
+						'meal'     => (string) ( $m['name'] ?? '' ),
+						'portions' => (float) ( $p['eat'] ?? 0 ) > 0 ? (float) $p['eat'] : (float) ( $m['eat'] ?? 1 ),
+						'extras'   => array_values(
+							array_filter(
+								array_map(
+									static fn( $r ) => isset( $foods[ (int) ( $r['extraId'] ?? 0 ) ] ) ? array(
+										'food_id' => (int) $r['extraId'],
+										'name'    => (string) ( $foods[ (int) $r['extraId'] ]['name'] ?? '' ),
+										'amount'  => (float) ( $r['qty'] ?? 0 ),
+									) : null,
+									(array) ( $p['extras'] ?? array() )
+								)
+							)
+						),
+						'values'   => self::rounded( $v ),
+					);
+				}
+			}
+			$days[] = array(
+				'date'    => $date,
+				'weekday' => gmdate( 'l', (int) strtotime( $date . ' 12:00 UTC' ) ),
+				'slots'   => $slots,
+				'total'   => self::rounded( $total ),
+			);
+		}
+		return array(
+			'weekStart' => $mon,
+			'targets'   => self::targets(),
+			'days'      => $days,
+		);
+	}
+
+	/**
+	 * Planned nutrition of one date.
+	 *
+	 * @param string $date Y-m-d.
+	 * @return array<string, float>
+	 */
+	private static function day_macros( string $date ): array {
+		$meals = array();
+		foreach ( self::items( 'meal' ) as $m ) {
+			$meals[ (int) $m['id'] ] = $m;
+		}
+		$out = array_fill_keys( self::MACROS, 0.0 );
+		foreach ( self::items( 'plan' ) as $p ) {
+			if ( ( $p['date'] ?? '' ) === $date ) {
+				foreach ( self::plan_macros( $p, $meals ) as $k => $v ) {
+					$out[ $k ] += $v;
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -1417,6 +1575,10 @@ final class Tools {
 			'calories'  => array(
 				'plannedToday' => (int) round( $kcal[ $today ] ?? 0 ),
 				'target'       => (int) Settings::all()['kcal'],
+			),
+			'nutrition' => array(
+				'plannedToday' => self::rounded( self::day_macros( $today ) ),
+				'targets'      => self::targets(),
 			),
 			'habits'    => array_map( static fn( $h ) => self::habit( $h, $today ), self::habits() ),
 		);

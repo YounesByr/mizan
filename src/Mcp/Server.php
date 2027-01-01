@@ -118,7 +118,7 @@ final class Server {
 							'title'   => 'Mizan',
 							'version' => MIZAN_VERSION,
 						),
-						'instructions'    => 'Mizan is Younes\'s personal life organizer. "Your three" are the tasks in status now (at most three): today\'s focus. Use get_today for the day (with his habits: tick one with check_habit when he says he did it), week_summary for a weekly review, plan_three to set tomorrow\'s three in the evening, add_meal, get_meal, update_meal (change a meal he asks to change), add_extra and plan_meal for meals. add_extra adds a food to his Foods list (per 100 g); recipes take ingredients from it (food_id + grams) and planned meals their extras. Only meals and foods he gives you; never invent one. On a planned meal, portions and extras can change per day. Dates are in the site\'s time zone.',
+						'instructions'    => 'Mizan is Younes\'s personal life organizer. "Your three" are the tasks in status now (at most three): today\'s focus. Use get_today for the day (with his habits: tick one with check_habit when he says he did it), week_summary for a weekly review, plan_three to set tomorrow\'s three in the evening, meal_plan (a week against his daily calorie and macro targets), add_meal, get_meal, update_meal (change a meal he asks to change), add_extra and plan_meal for meals. add_extra adds a food to his Foods list (per 100 g); recipes take ingredients from it (food_id + grams) and planned meals their extras. Only meals and foods he gives you; never invent one. On a planned meal, portions and extras can change per day. Dates are in the site\'s time zone.',
 					)
 				);
 			case 'ping':
