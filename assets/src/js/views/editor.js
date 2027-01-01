@@ -7,7 +7,7 @@ import { post, patch, del } from '../lib/api.js';
 import { toast } from '../lib/ui.js';
 import { openDialog, onDelete, actions } from './dialog.js';
 import { write, keepTask } from './actions.js';
-import { store, task, AREAS, PRIORITIES, inStatus, nowLimit } from './model.js';
+import { store, task, items, area, AREAS, PRIORITIES, inStatus, nowLimit } from './model.js';
 
 const STATUS_OPTIONS = () => [
 	[ 'inbox', __( 'Inbox', 'mizan' ) ],
@@ -35,11 +35,18 @@ export function openTask( id, preset = {} ) {
 	);
 	const statusOpts = STATUS_OPTIONS().map( ( [ k, l ] ) => ( v ) => `<option value="${ k }"${ v === k ? ' selected' : '' }>${ esc( l ) }</option>` );
 	const prioOpts = PRIORITIES().map( ( p ) => ( v ) => `<option value="${ p.key }" data-prio${ v === p.key ? ' selected' : '' }>${ esc( p.label ) }</option>` );
+	// The goal this task moves forward; its area is set from the goal if none is chosen.
+	const goalOpts = [ ( v ) => `<option value="0"${ ! v ? ' selected' : '' } data-icon="circle-dashed">${ esc( __( 'No goal', 'mizan' ) ) }</option>` ].concat(
+		AREAS()
+			.flatMap( ( a ) => items( 'goal' ).filter( ( g ) => g.area === a.key ) )
+			.map( ( g ) => ( v ) => `<option value="${ g.id }" data-color="${ ( area( g.area ) || {} ).color || '' }"${ v === g.id ? ' selected' : '' }>${ esc( g.title ) }</option>` )
+	);
 	const kindOpts = [ [ 'task', __( 'Task', 'mizan' ) ], [ 'idea', __( 'Idea', 'mizan' ) ] ].map( ( [ k, l ] ) => ( v ) => `<option value="${ k }"${ v === k ? ' selected' : '' }>${ esc( l ) }</option>` );
 
 	const body =
 		`<div class="nw-field"><label for="mz-f-title" class="nw-vh">${ esc( __( 'Title', 'mizan' ) ) }</label><input class="nw-input nw-big" id="mz-f-title" name="title" required maxlength="200" value="${ esc( t.title ) }" placeholder="${ esc( __( 'What needs to happen?', 'mizan' ) ) }" autofocus></div>` +
 		`<div class="nw-two">${ sel( 'area', __( 'Area', 'mizan' ), areaOpts, t.area || '' ) }${ sel( 'status', __( 'Where', 'mizan' ), statusOpts, t.status ) }</div>` +
+		( items( 'goal' ).length ? sel( 'goalId', __( 'Goal it moves forward', 'mizan' ), goalOpts, Number( t.goalId ) || 0 ) : '' ) +
 		`<div class="nw-two">${ sel( 'priority', __( 'Priority', 'mizan' ), prioOpts, t.priority || '' ) }<div class="nw-field"><label for="mz-f-due">${ esc( __( 'Due', 'mizan' ) ) }</label><input class="nw-input" type="date" id="mz-f-due" name="due" value="${ esc( t.due || '' ) }"></div></div>` +
 		( t.status === 'inbox' || t.kind === 'idea' ? `<div class="nw-two">${ sel( 'kind', __( 'Kind', 'mizan' ), kindOpts, t.kind || 'task' ) }<div></div></div>` : '' ) +
 		`<div class="nw-field"><label for="mz-f-notes">${ esc( __( 'Notes', 'mizan' ) ) }</label><textarea class="nw-input" id="mz-f-notes" name="notes" maxlength="4000" placeholder="${ esc( __( 'Details, links, the first small step…', 'mizan' ) ) }">${ esc( t.notes || '' ) }</textarea></div>` +
@@ -54,6 +61,13 @@ export function openTask( id, preset = {} ) {
 			due: String( data.get( 'due' ) || '' ),
 			notes: String( data.get( 'notes' ) || '' ),
 		};
+		if ( data.has( 'goalId' ) ) {
+			v.goalId = Number( data.get( 'goalId' ) ) || 0;
+			const g = v.goalId && items( 'goal' ).find( ( x ) => x.id === v.goalId );
+			if ( g && ! v.area ) {
+				v.area = g.area;
+			}
+		}
 		if ( data.has( 'kind' ) ) {
 			v.kind = String( data.get( 'kind' ) );
 		}

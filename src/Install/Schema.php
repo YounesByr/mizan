@@ -26,7 +26,7 @@ final class Schema {
 	/**
 	 * Bump when a statement changes; Installer runs dbDelta again.
 	 */
-	public const VERSION = 2;
+	public const VERSION = 3;
 
 	/**
 	 * Statements for every table.
@@ -47,6 +47,7 @@ kind varchar(10) NOT NULL DEFAULT 'task',
 status varchar(10) NOT NULL DEFAULT 'inbox',
 area varchar(20) NOT NULL DEFAULT '',
 priority varchar(10) NOT NULL DEFAULT '',
+goal_id bigint(20) unsigned NOT NULL DEFAULT 0,
 due_date date DEFAULT NULL,
 sort_order bigint(20) NOT NULL DEFAULT 0,
 done_at datetime DEFAULT NULL,
@@ -55,6 +56,7 @@ updated_at datetime NOT NULL,
 PRIMARY KEY  (id),
 KEY status_order (status,sort_order),
 KEY area (area),
+KEY goal_id (goal_id),
 KEY due_date (due_date)
 ) $c;",
 			"CREATE TABLE {$t( 'items' )} (

@@ -59,6 +59,7 @@ final class ExportController extends Controller {
 				'priority' => $t['priority'],
 				'due'      => $t['due'],
 				'doneAt'   => $t['doneAt'],
+				'goalId'   => $t['goalId'],
 			);
 		}
 

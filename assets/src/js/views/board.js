@@ -10,7 +10,7 @@ import { esc } from '../lib/format.js';
 import { post } from '../lib/api.js';
 import { toast } from '../lib/ui.js';
 import { write, keepTask } from './actions.js';
-import { store, task, tasks, byOrder, STATUSES, AREAS, areaChip, dueHTML, prio, nowLimit } from './model.js';
+import { store, task, tasks, byOrder, STATUSES, AREAS, areaChip, goalChip, dueHTML, prio, nowLimit } from './model.js';
 
 const pref = ( k, v ) => {
 	try {
@@ -61,7 +61,7 @@ export function viewBoard() {
 				`<div class="nw-hint">${ esc( s.hint ) }</div>` +
 				list
 					.map( ( t ) => {
-						const chip = areaChip( t.area );
+						const chip = areaChip( t.area ) + goalChip( t.goalId );
 						const title = `<div class="nw-t">${ esc( t.title ) }</div>`;
 						const top = chip ? `<div class="nw-ctop">${ chip }</div>${ title }` : `<div class="nw-ctop nw-ctop-t">${ title }</div>`;
 						const foot = dueHTML( t.due, t.status ) + prio( t.priority );

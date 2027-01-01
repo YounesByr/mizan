@@ -92,6 +92,35 @@ export function areaChip( key ) {
 	return a ? `<span class="nw-chip"><span class="nw-dot" style="--nw-c:${ col( a.color ) }"></span>${ esc( a.label ) }</span>` : '';
 }
 
+/*
+ * Goals move with their tasks (owner, 2027-01-01): a task may carry goalId.
+ * A goal with tasks shows done / all as its progress and its first open task
+ * as "Next up"; a goal with none keeps the number and line typed by hand.
+ */
+const ST_ORDER = { now: 0, next: 1, later: 2, inbox: 3 };
+export const goalTasks = ( gid ) => tasks().filter( ( t ) => gid && t.goalId === gid && t.kind !== 'idea' );
+export function goalProgress( g ) {
+	const list = goalTasks( g.id );
+	return list.length ? Math.round( ( list.filter( ( t ) => t.status === 'done' ).length / list.length ) * 100 ) : Math.min( 100, g.progress || 0 );
+}
+export function goalNext( g ) {
+	const open = goalTasks( g.id )
+		.filter( ( t ) => t.status !== 'done' )
+		.sort( ( a, b ) => ST_ORDER[ a.status ] - ST_ORDER[ b.status ] || ( a.order || 0 ) - ( b.order || 0 ) || a.id - b.id );
+	if ( open.length ) {
+		return open[ 0 ];
+	}
+	return goalTasks( g.id ).length ? null : g.next ? { title: g.next } : null;
+}
+/** The goal a task moves forward, as a small chip. */
+export function goalChip( gid ) {
+	const g = gid && S.items[ gid ];
+	if ( ! g || g.type !== 'goal' ) {
+		return '';
+	}
+	return `<span class="nw-chip mz-gchip" title="${ esc( g.title ) }">${ ic( 'target', 12 ) }<span>${ esc( g.title ) }</span></span>`;
+}
+
 export function dueHTML( s, st ) {
 	if ( ! s ) {
 		return '';

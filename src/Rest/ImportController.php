@@ -99,7 +99,8 @@ final class ImportController extends Controller {
 			'photos' => 0,
 		);
 
-		$tasks = new TaskRepository();
+		$tasks     = new TaskRepository();
+		$task_goal = array(); // New task id => old goal id, pointed at the new goal below.
 		foreach ( (array) ( $data['tasks'] ?? array() ) as $t ) {
 			if ( ! is_array( $t ) || '' === ItemTypes::line( $t['title'] ?? '' ) ) {
 				continue;
@@ -111,7 +112,7 @@ final class ImportController extends Controller {
 			$kind     = (string) ( $t['kind'] ?? '' );
 			$area     = (string) ( $t['area'] ?? '' );
 			$priority = (string) ( $t['priority'] ?? '' );
-			$tasks->insert(
+			$tid = $tasks->insert(
 				array(
 					'title'      => ItemTypes::line( $t['title'] ),
 					'notes'      => sanitize_textarea_field( (string) ( $t['notes'] ?? '' ) ),
@@ -124,6 +125,9 @@ final class ImportController extends Controller {
 					'done_at'    => 'done' === $status ? ( is_numeric( $t['doneAt'] ?? null ) && $t['doneAt'] > 0 ? gmdate( 'Y-m-d H:i:s', (int) ( $t['doneAt'] / 1000 ) ) : Db::now() ) : null,
 				)
 			);
+			if ( $tid && (int) ( $t['goalId'] ?? 0 ) > 0 ) {
+				$task_goal[ $tid ] = (int) $t['goalId'];
+			}
 			++$count['tasks'];
 		}
 
@@ -166,6 +170,12 @@ final class ImportController extends Controller {
 				if ( $linked !== $clean ) {
 					$items->update( $new, array( 'data' => (string) wp_json_encode( $linked ) ) );
 				}
+			}
+		}
+
+		foreach ( $task_goal as $tid => $old ) {
+			if ( isset( $ids[ $old ] ) ) {
+				$tasks->update( $tid, array( 'goal_id' => $ids[ $old ] ) );
 			}
 		}
 

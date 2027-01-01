@@ -72,6 +72,7 @@ final class TaskRepository extends Repository {
 			'status'     => '%s',
 			'area'       => '%s',
 			'priority'   => '%s',
+			'goal_id'    => '%d',
 			'due_date'   => '%s',
 			'sort_order' => '%d',
 			'done_at'    => '%s',
@@ -110,6 +111,8 @@ final class TaskRepository extends Repository {
 			'status'    => (string) $row['status'],
 			'area'      => (string) $row['area'],
 			'priority'  => (string) $row['priority'],
+			// The goal this task moves forward (0 = none). Owner, 2027-01-01.
+			'goalId'    => (int) ( $row['goal_id'] ?? 0 ),
 			'due'       => Db::date_out( $row['due_date'] ),
 			'order'     => (int) $row['sort_order'],
 			'doneAt'    => Db::to_ms( $row['done_at'] ),

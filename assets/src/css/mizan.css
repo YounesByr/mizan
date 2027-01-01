@@ -914,3 +914,18 @@ html, body { overflow-x: clip; }
 .mz-fchip.nw-on span { color: inherit; opacity: .7; }
 .mz-fbtn[hidden] { display: none; }
 @media (max-width: 560px) { .mz-fsearch { flex-basis: 100%; } }
+
+/* Goals move with their tasks (owner, 2027-01-01) */
+.mz-gtasks { display: grid; gap: 4px; margin-bottom: 8px; }
+.mz-gtask { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--nw-line); border-radius: 10px; }
+.mz-gtask small { color: var(--nw-muted); font-size: 12px; }
+.mz-gtask.nw-done .nw-grow { color: var(--nw-muted); text-decoration: line-through; }
+.mz-gcheck { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--nw-muted); cursor: pointer; }
+.mz-gtask.nw-done .mz-gcheck { color: var(--nw-accent); }
+.mz-gadd { display: flex; gap: 8px; }
+.mz-gadd .nw-input { flex: 1; min-width: 0; }
+.mz-gchip { max-width: 180px; }
+.mz-gchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mz-gchip .nw-ic { flex: none; color: var(--nw-muted); }
+.mz-nextt { cursor: pointer; }
+.mz-nextt:hover { text-decoration: underline; }

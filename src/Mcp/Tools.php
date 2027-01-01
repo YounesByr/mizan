@@ -100,7 +100,7 @@ final class Tools {
 			array(
 				'name'        => 'add_task',
 				'title'       => 'Add a task',
-				'description' => 'Add a task. It lands in the inbox unless a status is given. Status now holds at most three tasks.',
+				'description' => 'Add a task. It lands in the inbox unless a status is given. Status now holds at most three tasks. goal_id links it to a goal (see list_goals): the goal\'s progress and Next up follow its tasks.',
 				'inputSchema' => array(
 					'type'       => 'object',
 					'properties' => array(
@@ -114,16 +114,32 @@ final class Tools {
 							'enum'    => array( 'inbox', 'now', 'next', 'later' ),
 							'default' => 'inbox',
 						),
-						'area'   => $area,
-						'notes'  => array( 'type' => 'string' ),
-						'due'    => array(
+						'area'    => $area,
+						'notes'   => array( 'type' => 'string' ),
+						'due'     => array(
 							'type'        => 'string',
 							'description' => 'Due date, YYYY-MM-DD.',
+						),
+						'goal_id' => array(
+							'type'        => 'integer',
+							'description' => 'The goal this task moves forward; its area is used when none is given.',
 						),
 					),
 					'required'   => array( 'title' ),
 				),
 				'annotations' => $write,
+			),
+			array(
+				'name'        => 'list_goals',
+				'title'       => 'List goals',
+				'description' => 'His goals by area, each with its progress (done / all of its tasks, or the number he typed when it has none), its next open task, and its tasks.',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'area' => $area,
+					),
+				),
+				'annotations' => $read,
 			),
 			array(
 				'name'        => 'set_task_status',
@@ -391,7 +407,7 @@ final class Tools {
 	 * @param string $name Tool name.
 	 */
 	public static function exists( string $name ): bool {
-		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'add_meal', 'add_extra', 'update_food', 'plan_meal' ), true );
+		return in_array( $name, array( 'get_today', 'list_tasks', 'add_task', 'list_goals', 'set_task_status', 'plan_three', 'week_summary', 'list_meals', 'add_meal', 'add_extra', 'update_food', 'plan_meal' ), true );
 	}
 
 	/**
@@ -408,6 +424,8 @@ final class Tools {
 				return self::today();
 			case 'list_tasks':
 				return self::list_tasks( $args );
+			case 'list_goals':
+				return self::list_goals( (string) ( $args['area'] ?? '' ) );
 			case 'add_task':
 				return array( 'task' => self::add_task( $args ) );
 			case 'set_task_status':
@@ -445,6 +463,7 @@ final class Tools {
 			'area'   => (string) $row['area'],
 			'due'    => Db::date_out( $row['due_date'] ),
 			'notes'  => (string) $row['notes'],
+			'goalId' => (int) ( $row['goal_id'] ?? 0 ),
 			'doneOn' => $row['done_at'] ? wp_date( 'Y-m-d', (int) strtotime( $row['done_at'] . ' UTC' ) ) : '',
 		);
 	}
@@ -501,6 +520,16 @@ final class Tools {
 		if ( '' !== $area && ! in_array( $area, self::AREAS, true ) ) {
 			throw new InvalidArgumentException( 'Unknown area: ' . $area );
 		}
+		$goal = (int) ( $args['goal_id'] ?? 0 );
+		if ( $goal ) {
+			$g = ( new ItemRepository() )->find( $goal );
+			if ( ! $g || 'goal' !== ( $g['type'] ?? '' ) ) {
+				throw new InvalidArgumentException( 'No goal with id ' . $goal . '. Use list_goals.' );
+			}
+			if ( '' === $area ) {
+				$area = (string) ( ItemRepository::data( $g )['area'] ?? '' );
+			}
+		}
 		$repo = new TaskRepository();
 		self::room_in_now( $status, $repo );
 		$id = $repo->insert(
@@ -510,6 +539,7 @@ final class Tools {
 				'status'     => $status,
 				'area'       => $area,
 				'due_date'   => Db::date_in( (string) ( $args['due'] ?? '' ) ),
+				'goal_id'    => $goal,
 				'sort_order' => $repo->append_order( 'status', $status ),
 			)
 		);
@@ -517,6 +547,52 @@ final class Tools {
 			throw new InvalidArgumentException( 'The task was not saved. Try again.' );
 		}
 		return self::task( (array) $repo->find( $id ) );
+	}
+
+	/**
+	 * Tool: list_goals.
+	 *
+	 * @param string $area Area, or '' for all.
+	 * @return array<string, mixed>
+	 */
+	private static function list_goals( string $area ): array {
+		$order = array(
+			'now'   => 0,
+			'next'  => 1,
+			'later' => 2,
+			'inbox' => 3,
+		);
+		$tasks = array_values( array_filter( ( new TaskRepository() )->all(), static fn( $r ) => (int) ( $r['goal_id'] ?? 0 ) > 0 && 'idea' !== $r['kind'] ) );
+		$out   = array();
+		foreach ( self::items( 'goal' ) as $g ) {
+			if ( '' !== $area && ( $g['area'] ?? '' ) !== $area ) {
+				continue;
+			}
+			$mine = array_values( array_filter( $tasks, static fn( $t ) => (int) $t['goal_id'] === (int) $g['id'] ) );
+			$done = count( array_filter( $mine, static fn( $t ) => 'done' === $t['status'] ) );
+			$open = array_values( array_filter( $mine, static fn( $t ) => 'done' !== $t['status'] ) );
+			usort( $open, static fn( $a, $b ) => ( $order[ $a['status'] ] ?? 9 ) <=> ( $order[ $b['status'] ] ?? 9 ) ?: (int) $a['sort_order'] <=> (int) $b['sort_order'] );
+			$out[] = array(
+				'id'       => (int) $g['id'],
+				'area'     => (string) ( $g['area'] ?? '' ),
+				'title'    => (string) ( $g['title'] ?? '' ),
+				'horizon'  => (string) ( $g['horizon'] ?? '' ),
+				'progress' => $mine ? (int) round( $done / count( $mine ) * 100 ) : (int) ( $g['progress'] ?? 0 ),
+				'next'     => $open ? (string) $open[0]['title'] : ( $mine ? '' : (string) ( $g['next'] ?? '' ) ),
+				'tasks'    => array_map(
+					static fn( $t ) => array(
+						'id'     => (int) $t['id'],
+						'title'  => (string) $t['title'],
+						'status' => (string) $t['status'],
+					),
+					$mine
+				),
+			);
+		}
+		return array(
+			'total' => count( $out ),
+			'goals' => $out,
+		);
 	}
 
 	/**

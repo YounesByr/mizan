@@ -56,6 +56,7 @@ final class Installer {
 	public static function install(): void {
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( Schema::statements() );
+		GoalTasks::run();
 		update_option( Route::FLUSH_OPTION, 1, false );
 		update_option( self::VERSION_OPTION, Schema::VERSION, false );
 	}

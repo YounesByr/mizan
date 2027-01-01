@@ -7,7 +7,7 @@
 import { ic } from '../lib/icons.js';
 import { __, _n, sprintf } from '../lib/i18n.js';
 import { esc, dayStart } from '../lib/format.js';
-import { inStatus, nowLimit, tasks, items, areaChip, dueHTML, prio, checkBtn, AREAS, col, cpair } from './model.js';
+import { inStatus, nowLimit, tasks, items, areaChip, goalChip, dueHTML, prio, checkBtn, AREAS, col, cpair } from './model.js';
 import { weekStats } from './review.js';
 import { wishes, WISH_CATS, monthTotals, MAD, recurCard } from './money.js';
 import { weekSessions, dayTotals } from './health.js';
@@ -24,7 +24,7 @@ export function viewToday() {
 	const inbox = inStatus( 'inbox' );
 
 	const meta = ( t ) => {
-		const parts = areaChip( t.area ) + dueHTML( t.due, t.status );
+		const parts = areaChip( t.area ) + goalChip( t.goalId ) + dueHTML( t.due, t.status );
 		return parts ? `<div class="nw-meta">${ parts }</div>` : '';
 	};
 	const slot = ( t ) =>

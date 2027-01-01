@@ -29,7 +29,7 @@ final class TasksController extends Controller {
 	/**
 	 * Fields the API accepts.
 	 */
-	private const FIELDS = array( 'title', 'notes', 'kind', 'status', 'area', 'priority', 'due' );
+	private const FIELDS = array( 'title', 'notes', 'kind', 'status', 'area', 'priority', 'due', 'goalId' );
 
 	/**
 	 * Register the routes.
@@ -43,6 +43,10 @@ final class TasksController extends Controller {
 			'area'     => self::choice( TaskRepository::AREAS ),
 			'priority' => self::choice( TaskRepository::PRIORITIES ),
 			'due'      => self::date(),
+			'goalId'   => array(
+				'type'    => 'integer',
+				'minimum' => 0,
+			),
 		);
 		$create          = $fields;
 		$create['title'] = self::line( 200, true );
@@ -188,8 +192,20 @@ final class TasksController extends Controller {
 	}
 
 	/**
-	 * API fields → columns. Values are already validated and sanitized by the
-	 * route schema.
+	 * A goal id that exists, else 0.
+	 *
+	 * @param int $id Sent id.
+	 */
+	private static function goal( int $id ): int {
+		if ( $id <= 0 ) {
+			return 0;
+		}
+		$row = ( new \Mizan\Data\ItemRepository() )->find( $id );
+		return $row && 'goal' === ( $row['type'] ?? '' ) ? $id : 0;
+	}
+
+	/**
+	 * Columns from sent fields.
 	 *
 	 * @param array<string, mixed> $sent Sent fields.
 	 * @return array<string, mixed>
@@ -199,6 +215,8 @@ final class TasksController extends Controller {
 		foreach ( $sent as $key => $value ) {
 			if ( 'due' === $key ) {
 				$out['due_date'] = Db::date_in( $value );
+			} elseif ( 'goalId' === $key ) {
+				$out['goal_id'] = self::goal( (int) $value );
 			} else {
 				$out[ $key ] = trim( (string) $value );
 			}

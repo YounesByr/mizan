@@ -5,8 +5,9 @@
 import { ic } from '../lib/icons.js';
 import { __, sprintf } from '../lib/i18n.js';
 import { esc } from '../lib/format.js';
-import { items, item, AREAS, area, col, fmt, days, todayISO } from './model.js';
-import { saveItem, deleteItem, upload } from './actions.js';
+import { items, item, AREAS, area, col, fmt, days, todayISO, goalTasks, goalProgress, goalNext } from './model.js';
+import { saveItem, deleteItem, upload, write, keepTask, markDone, setStatus } from './actions.js';
+import { post } from '../lib/api.js';
 import { toast } from '../lib/ui.js';
 import { openForm } from './form.js';
 
@@ -16,22 +17,28 @@ const HORIZONS = () => [
 	[ 'far', __( 'Far (years)', 'mizan' ) ],
 ];
 const horizonLabel = ( k ) => ( HORIZONS().find( ( h ) => h[ 0 ] === k ) || [ '', '' ] )[ 1 ].replace( / \(.*\)/, '' );
+/** "2 / 5 tasks" when the goal has tasks, else what was typed. */
+const goalMeta = ( g ) => {
+	const list = goalTasks( g.id );
+	return list.length ? sprintf( __( '%1$d / %2$d tasks', 'mizan' ), list.filter( ( t ) => t.status === 'done' ).length, list.length ) : g.measure || horizonLabel( g.horizon );
+};
 
 export function viewGoals() {
 	const goals = items( 'goal' );
 	const cards = AREAS()
 		.map( ( a ) => {
 			const mine = goals.filter( ( g ) => g.area === a.key );
-			const next = mine.find( ( g ) => g.next && g.progress < 100 );
+			// Next up: the first open task of the first goal that has one.
+			const next = mine.map( goalNext ).find( Boolean );
 			const rows = mine.length
 				? mine
-					.map( ( g ) => `<button class="mz-goal-row mz-rowbtn" type="button" data-act="g-edit" data-id="${ g.id }"><div class="mz-gt">${ esc( g.title ) }<span>${ esc( g.measure || horizonLabel( g.horizon ) ) }</span></div><div class="nw-pbar"><i style="width:${ Math.min( 100, g.progress || 0 ) }%"></i></div></button>` )
+					.map( ( g ) => `<button class="mz-goal-row mz-rowbtn" type="button" data-act="g-edit" data-id="${ g.id }"><div class="mz-gt">${ esc( g.title ) }<span>${ esc( goalMeta( g ) ) }</span></div><div class="nw-pbar"><i style="width:${ goalProgress( g ) }%"></i></div></button>` )
 					.join( '' )
 				: `<p class="mz-tgt" style="margin:0">${ esc( __( 'No goal here yet.', 'mizan' ) ) }</p>`;
-			const avg = mine.length ? Math.round( mine.reduce( ( s, g ) => s + ( g.progress || 0 ), 0 ) / mine.length ) : 0;
+			const avg = mine.length ? Math.round( mine.reduce( ( s, g ) => s + goalProgress( g ), 0 ) / mine.length ) : 0;
 			return `<article class="nw-proj" style="--nw-c:${ col( a.color ) }"><header><span class="nw-dot"></span><h3>${ esc( a.label ) }</h3><button class="nw-iconbtn nw-sqbtn" type="button" data-act="g-new" data-v="${ a.key }" aria-label="${ esc( sprintf( __( 'Add a goal to %s', 'mizan' ), a.label ) ) }">${ ic( 'plus', 15 ) }</button></header><div class="mz-goals">${ rows }</div><div class="nw-stats"><span class="nw-badge${ mine.length ? ' nw-active' : ' nw-paused' }">${ esc(
 				mine.length ? sprintf( /* translators: %d: percent. */ __( '%d%% overall', 'mizan' ), avg ) : __( 'Empty', 'mizan' )
-			) }</span></div>${ next ? `<div class="nw-next-up"><span>${ esc( __( 'Next up', 'mizan' ) ) }</span><b>${ esc( next.next ) }</b></div>` : '' }</article>`;
+			) }</span></div>${ next ? `<div class="nw-next-up"><span>${ esc( __( 'Next up', 'mizan' ) ) }</span>${ next.id ? `<b class="mz-nextt" data-act="edit-task" data-id="${ next.id }">${ esc( next.title ) }</b>` : `<b>${ esc( next.title ) }</b>` }</div>` : '' }</article>`;
 		} )
 		.join( '' );
 	return visionBoard( goals ) + `<div class="nw-projects" style="margin-top:0">${ cards }</div>`;
@@ -58,7 +65,7 @@ export const visions = () => items( 'vision' );
 
 function visionBoard( goals ) {
 	const pics = visions().slice( 0, SPOTS.length );
-	const avg = goals.length ? Math.round( goals.reduce( ( s, g ) => s + ( g.progress || 0 ), 0 ) / goals.length ) : 0;
+	const avg = goals.length ? Math.round( goals.reduce( ( s, g ) => s + goalProgress( g ), 0 ) / goals.length ) : 0;
 	const pol = ( p, i ) => {
 		const [ pos, rot ] = SPOTS[ i ];
 		return `<button class="mz-pol" type="button" data-act="v-edit" data-id="${ p.id }" style="${ pos };--r:${ rot }deg;--tape:var(--nw-c-${ TAPES[ i % TAPES.length ] })" aria-label="${ esc( p.caption || __( 'Edit photo', 'mizan' ) ) }"><span class="mz-pol-img">${ p.imgUrl ? `<img src="${ esc( p.imgUrl ) }" alt="" loading="lazy">` : ic( 'image', 22 ) }</span><span class="mz-pol-cap${ p.caption ? '' : ' mz-pol-empty' }">${ esc( p.caption || __( 'Add a caption', 'mizan' ) ) }</span></button>`;
@@ -118,19 +125,91 @@ export function editVision( id ) {
 
 export function editGoal( id, areaKey ) {
 	const g = id ? item( id ) : { area: areaKey || 'work', title: '', horizon: 'near', progress: 0, measure: '', next: '' };
+	const linked = id ? goalTasks( id ) : [];
+	// Tasks that lead to the goal (owner, 2027-01-01): tick one done and the bar moves.
+	const taskRow = ( t ) =>
+		`<div class="mz-gtask${ t.status === 'done' ? ' nw-done' : '' }" data-tid="${ t.id }"><button class="mz-gcheck" type="button" data-gtick aria-pressed="${ t.status === 'done' }" aria-label="${ esc( t.status === 'done' ? __( 'Mark not done', 'mizan' ) : __( 'Mark done', 'mizan' ) ) }">${ ic( t.status === 'done' ? 'check-circle' : 'circle', 20 ) }</button><span class="nw-grow">${ esc( t.title ) }</span><small>${ esc( { now: __( 'Now', 'mizan' ), next: __( 'Next', 'mizan' ), later: __( 'Later', 'mizan' ), inbox: __( 'Inbox', 'mizan' ), done: __( 'Done', 'mizan' ) }[ t.status ] || '' ) }</small></div>`;
+	const tasksHtml = id
+		? `<div class="nw-field"><label>${ esc( __( 'Tasks that lead to it', 'mizan' ) ) }</label><div class="mz-gtasks" data-gtasks>${ linked
+			.slice()
+			.sort( ( a, b ) => ( a.status === 'done' ) - ( b.status === 'done' ) || ( a.order || 0 ) - ( b.order || 0 ) )
+			.map( taskRow )
+			.join( '' ) }</div><div class="mz-gadd"><input class="nw-input" data-gnew placeholder="${ esc( __( 'Add a task, then Enter', 'mizan' ) ) }" maxlength="200"><button class="nw-btn nw-sm" type="button" data-gaddbtn>${ ic( 'plus', 14 ) }${ esc( __( 'Add', 'mizan' ) ) }</button></div><p class="mz-hint" data-gprog></p></div>`
+		: `<p class="mz-hint">${ esc( __( 'Save the goal, then open it again to add the tasks that lead to it.', 'mizan' ) ) }</p>`;
+	const fields = [
+		{ name: 'title', label: __( 'Goal', 'mizan' ), required: true, big: true, autofocus: ! id, placeholder: __( 'What do you want?', 'mizan' ) },
+		{ name: 'area', label: __( 'Area', 'mizan' ), type: 'select', half: true, options: AREAS().map( ( a ) => [ a.key, a.label, ` data-color="${ a.color }"` ] ) },
+		{ name: 'horizon', label: __( 'Horizon', 'mizan' ), type: 'select', half: true, options: HORIZONS() },
+		{ name: 'measure', label: __( 'Where you are', 'mizan' ), half: true, placeholder: __( 'e.g. 300 / 2,900 paid', 'mizan' ) },
+	];
+	// With tasks, progress and "Next up" come from them; without, they are typed.
+	if ( ! linked.length ) {
+		fields.push( { name: 'progress', label: __( 'Progress (%)', 'mizan' ), type: 'number', step: 5, half: true } );
+		fields.push( { name: 'next', label: __( 'The one next step (or add tasks below)', 'mizan' ), placeholder: __( 'Small enough to do this week', 'mizan' ) } );
+	}
 	openForm( {
 		title: id ? __( 'Edit goal', 'mizan' ) : sprintf( __( 'New goal · %s', 'mizan' ), ( area( g.area ) || {} ).label || '' ),
-		fields: [
-			{ name: 'title', label: __( 'Goal', 'mizan' ), required: true, big: true, autofocus: true, placeholder: __( 'What do you want?', 'mizan' ) },
-			{ name: 'area', label: __( 'Area', 'mizan' ), type: 'select', half: true, options: AREAS().map( ( a ) => [ a.key, a.label, ` data-color="${ a.color }"` ] ) },
-			{ name: 'horizon', label: __( 'Horizon', 'mizan' ), type: 'select', half: true, options: HORIZONS() },
-			{ name: 'measure', label: __( 'Where you are', 'mizan' ), half: true, placeholder: __( 'e.g. 300 / 2,900 paid', 'mizan' ) },
-			{ name: 'progress', label: __( 'Progress (%)', 'mizan' ), type: 'number', step: 5, half: true },
-			{ name: 'next', label: __( 'The one next step', 'mizan' ), placeholder: __( 'Small enough to do this week', 'mizan' ) },
-		],
+		fields,
 		values: g,
-		save: ( v ) => saveItem( 'goal', id, Object.assign( v, { progress: Math.max( 0, Math.min( 100, Math.round( v.progress ) || 0 ) ) } ) ),
+		extra: tasksHtml,
+		save: ( v ) => saveItem( 'goal', id, 'progress' in v ? Object.assign( v, { progress: Math.max( 0, Math.min( 100, Math.round( v.progress ) || 0 ) ) } ) : v ),
 		remove: id ? () => deleteItem( id, __( 'Deleted.', 'mizan' ) ) : null,
+		wire: ( form ) => {
+			const box = form.querySelector( '[data-gtasks]' );
+			if ( ! box ) {
+				return;
+			}
+			const prog = () => {
+				const list = goalTasks( id );
+				const done = list.filter( ( t ) => t.status === 'done' ).length;
+				form.querySelector( '[data-gprog]' ).textContent = list.length
+					? sprintf( __( '%1$d of %2$d done · %3$d%%. Progress and Next up follow these tasks.', 'mizan' ), done, list.length, Math.round( ( done / list.length ) * 100 ) )
+					: __( 'No tasks yet. Add the steps that get you there; each one done moves the bar.', 'mizan' );
+			};
+			box.addEventListener( 'click', async ( e ) => {
+				const b = e.target.closest( '[data-gtick]' );
+				if ( ! b ) {
+					return;
+				}
+				const row = b.closest( '[data-tid]' );
+				const tid = Number( row.dataset.tid );
+				const wasDone = b.getAttribute( 'aria-pressed' ) === 'true';
+				if ( wasDone ) {
+					await setStatus( tid, 'next' );
+				} else {
+					markDone( tid );
+				}
+				row.classList.toggle( 'nw-done', ! wasDone );
+				b.setAttribute( 'aria-pressed', String( ! wasDone ) );
+				b.innerHTML = ic( wasDone ? 'circle' : 'check-circle', 20 );
+				row.querySelector( 'small' ).textContent = wasDone ? __( 'Next', 'mizan' ) : __( 'Done', 'mizan' );
+				prog();
+			} );
+			const input = form.querySelector( '[data-gnew]' );
+			const add = async () => {
+				const title = input.value.trim();
+				if ( ! title ) {
+					input.focus();
+					return;
+				}
+				input.value = '';
+				const saved = await write( () => post( 'tasks', { title, status: 'next', area: g.area, goalId: id } ), __( 'Task added.', 'mizan' ) );
+				if ( saved ) {
+					keepTask( saved );
+					box.insertAdjacentHTML( 'beforeend', taskRow( saved ) );
+					prog();
+				}
+				input.focus();
+			};
+			input.addEventListener( 'keydown', ( e ) => {
+				if ( e.key === 'Enter' ) {
+					e.preventDefault();
+					add();
+				}
+			} );
+			form.querySelector( '[data-gaddbtn]' ).addEventListener( 'click', add );
+			prog();
+		},
 	} );
 }
 
